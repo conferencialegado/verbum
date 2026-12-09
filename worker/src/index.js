@@ -164,6 +164,14 @@ const MAX_MSGS = 500;
 
 export class Group extends DurableObject {
   async fetch(req) {
+    if (req.headers.get('Upgrade') === 'websocket') {
+      const device = new URL(req.url).searchParams.get('device') || '';
+      const members = (await this.ctx.storage.get('members')) || {};
+      if (!members[device]) return new Response('forbidden', { status: 403 });
+      const pair = new WebSocketPair();
+      this.ctx.acceptWebSocket(pair[1], [device]);
+      return new Response(null, { status: 101, webSocket: pair[0] });
+    }
     const { action, payload } = await req.json();
     const st = this.ctx.storage;
     const device = payload.device;
@@ -176,8 +184,24 @@ export class Group extends DurableObject {
       await st.put({ info, members: { [device]: { ...me, joined: Date.now() } }, msgs: [], progress: {} });
       return json({ ok: true, info });
     }
+    if (action === 'internal-create') {
+      if (!info) {
+        info = { name: str(payload.groupName, 60) || 'Conversa', kind: payload.kind === 'dm' ? 'dm' : 'group', created: Date.now(), owner: device, reading: null };
+        await st.put({ info, members: payload.members || {}, msgs: [], progress: {} });
+      }
+      return json({ ok: true, info });
+    }
     if (!info) return json({ error: 'grupo não encontrado' }, 404);
     const members = (await st.get('members')) || {};
+    if (action === 'internal-add') {
+      const added = [];
+      for (const [d, m] of Object.entries(payload.members || {})) {
+        if (!members[d]) { members[d] = { ...m, joined: Date.now() }; added.push(m.name); }
+      }
+      await st.put('members', members);
+      if (added.length) await this.addMsg({ kind: 'system', text: `${str(payload.by, 40)} adicionou ${added.join(', ')}`, device: payload.byDevice }, members, true, info);
+      return json({ ok: true, info });
+    }
 
     if (action === 'join') {
       const isNew = !members[device];
@@ -241,16 +265,208 @@ export class Group extends DurableObject {
     const msg = { id: crypto.randomUUID().slice(0, 12), at: Date.now(), ...m };
     msgs.push(msg);
     await st.put('msgs', msgs.slice(-MAX_MSGS));
+    for (const ws of this.ctx.getWebSockets()) {
+      const [dev] = this.ctx.getTags(ws);
+      try { ws.send(JSON.stringify({ type: 'msg', msg: { ...msg, mine: dev === msg.device, device: undefined } })); } catch { /* conexão fechada */ }
+    }
     if (!notify) return;
     info = info || (await st.get('info'));
-    const title = msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
+    const title = info.kind === 'dm' ? (msg.name || 'Verbum') : msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
     const body = msg.text.slice(0, 140);
     const others = Object.keys(members).filter(d => d !== m.device);
     this.ctx.waitUntil(Promise.all(others.map(d =>
       this.env.DEVICE.get(this.env.DEVICE.idFromName(d))
-        .fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'notify', payload: { title, body, tag: `grupo-${info.name}` } }) })
+        .fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'notify', payload: { title, body, tag: `chat-${this.ctx.id.toString().slice(0, 16)}` } }) })
         .catch(() => {}))));
   }
+
+  async webSocketMessage(ws, message) {
+    if (message === 'ping') ws.send('pong');
+  }
+  async webSocketClose(ws, code) {
+    try { ws.close(code, 'bye'); } catch { /* já fechado */ }
+  }
+}
+
+// ---------- Usuários: perfil, amigos, conversas e timeline ----------
+const UID_RE = /^[a-z0-9]{10}$/;
+const IMG_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
+
+async function pairCode(a, b) {
+  const [x, y] = [a, b].sort();
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`dm:${x}:${y}`)));
+  const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(h.slice(0, 10), v => abc[v % abc.length]).join('');
+}
+
+export class User extends DurableObject {
+  async fetch(req) {
+    const { action, payload } = await req.json();
+    const st = this.ctx.storage;
+    const owner = await st.get('owner');
+    const profile = (await st.get('profile')) || null;
+
+    // ---- chamadas internas (entre servidores)
+    if (action === 'i-whois') return json({ owner, profile });
+    if (action === 'i-posts') return json({ profile, posts: ((await st.get('posts')) || []).slice(-60) });
+    if (action === 'i-like') {
+      const posts = (await st.get('posts')) || [];
+      const p = posts.find(x => x.id === payload.post);
+      if (!p) return json({ error: 'post não encontrado' }, 404);
+      p.likes = p.likes || [];
+      const i = p.likes.indexOf(payload.liker);
+      if (i === -1) p.likes.push(payload.liker); else p.likes.splice(i, 1);
+      await st.put('posts', posts);
+      return json({ ok: true, likes: p.likes.length, liked: i === -1 });
+    }
+    if (action === 'i-friend') {
+      const friends = (await st.get('friends')) || {};
+      friends[payload.friend.uid] = { ...payload.friend, since: Date.now() };
+      const chats = (await st.get('chats')) || {};
+      chats[payload.code] = { kind: 'dm', uid: payload.friend.uid };
+      await st.put({ friends, chats });
+      return json({ ok: true });
+    }
+    if (action === 'i-addchat') {
+      const chats = (await st.get('chats')) || {};
+      chats[payload.code] = { kind: payload.kind || 'group' };
+      await st.put('chats', chats);
+      return json({ ok: true });
+    }
+    if (action === 'img') {
+      const data = await st.get(`img:${payload.img}`);
+      if (!data) return new Response('não encontrado', { status: 404, headers: CORS });
+      const [, mime, b64] = data.match(/^data:(image\/\w+);base64,(.+)$/);
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      return new Response(bin, { headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable', ...CORS } });
+    }
+    if (action === 'profile') return json({ ok: true, profile });
+
+    // ---- chamadas do dono da conta
+    if (action === 'register') {
+      if (owner && owner !== payload.device) return json({ error: 'conta já existe' }, 409);
+      const p = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6', bio: str(payload.bio, 140) };
+      await st.put({ owner: payload.device, profile: p });
+      return json({ ok: true, profile: p });
+    }
+    if (!owner || owner !== payload.device) return json({ error: 'sem permissão' }, 403);
+
+    if (action === 'me') {
+      return json({ ok: true, profile, friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {} });
+    }
+    if (action === 'addchat') {
+      const chats = (await st.get('chats')) || {};
+      chats[str(payload.code, 10)] = { kind: 'group' };
+      await st.put('chats', chats);
+      return json({ ok: true });
+    }
+    if (action === 'delchat') {
+      const chats = (await st.get('chats')) || {};
+      delete chats[payload.code];
+      await st.put('chats', chats);
+      return json({ ok: true });
+    }
+    if (action === 'post') {
+      const text = str(payload.text, 600).trim();
+      const img = typeof payload.img === 'string' && IMG_RE.test(payload.img) && payload.img.length < 1500000 ? payload.img : null;
+      if (!text && !img) return json({ error: 'post vazio' }, 400);
+      const posts = (await st.get('posts')) || [];
+      const post = { id: crypto.randomUUID().slice(0, 12), at: Date.now(), text, likes: [] };
+      if (img) { post.img = post.id; await st.put(`img:${post.id}`, img); }
+      posts.push(post);
+      const old = posts.length > 300 ? posts.splice(0, posts.length - 300) : [];
+      await st.put('posts', posts);
+      for (const o of old) if (o.img) await st.delete(`img:${o.img}`);
+      return json({ ok: true, post });
+    }
+    if (action === 'delpost') {
+      const posts = ((await st.get('posts')) || []).filter(p => p.id !== payload.post);
+      await st.put('posts', posts);
+      await st.delete(`img:${payload.post}`);
+      return json({ ok: true });
+    }
+    return json({ error: 'ação desconhecida' }, 400);
+  }
+}
+
+const userStub = (env, uid) => env.USER.get(env.USER.idFromName(uid));
+const callDO = async (stub, action, payload) => {
+  const r = await stub.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action, payload }) });
+  return r.json();
+};
+
+async function userRoute(req, env, url) {
+  if (req.method === 'GET' && url.pathname.startsWith('/u/img/')) {
+    const [, , , uid, img] = url.pathname.split('/');
+    if (!UID_RE.test(uid || '') || !/^[\w-]{6,40}$/.test(img || '')) return json({ error: 'inválido' }, 400);
+    return userStub(env, uid).fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'img', payload: { img } }) });
+  }
+  let payload;
+  try { payload = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+  const action = url.pathname.slice(3);
+  const uid = String(payload.uid || '');
+  if (!UID_RE.test(uid)) return json({ error: 'usuário inválido' }, 400);
+  const me = userStub(env, uid);
+
+  if (action === 'profile') return me.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'profile', payload: {} }) });
+  if (!DEVICE_RE.test(String(payload.device || ''))) return json({ error: 'aparelho inválido' }, 400);
+  const mine = await callDO(me, 'i-whois', {});
+  const isOwner = mine.owner === payload.device;
+
+  if (action === 'befriend' || action === 'timeline' || action === 'like' || action === 'friends-add-to-group') {
+    if (!isOwner) return json({ error: 'sem permissão' }, 403);
+  }
+  if (action === 'befriend') {
+    const fid = String(payload.friend || '');
+    if (!UID_RE.test(fid) || fid === uid) return json({ error: 'amigo inválido' }, 400);
+    const fr = await callDO(userStub(env, fid), 'i-whois', {});
+    if (!fr.owner) return json({ error: 'este link de amizade não existe' }, 404);
+    const code = await pairCode(uid, fid);
+    const g = env.GROUP.get(env.GROUP.idFromName(code));
+    await callDO(g, 'internal-create', {
+      kind: 'dm', groupName: 'Conversa', device: payload.device,
+      members: { [payload.device]: { ...mine.profile, joined: Date.now() }, [fr.owner]: { ...fr.profile, joined: Date.now() } },
+    });
+    await callDO(me, 'i-friend', { code, friend: { uid: fid, ...fr.profile } });
+    await callDO(userStub(env, fid), 'i-friend', { code, friend: { uid, ...mine.profile } });
+    await callDO(g, 'post', { device: payload.device, name: mine.profile.name, color: mine.profile.color, kind: 'chat', text: `${mine.profile.name} e ${fr.profile.name} agora são amigos 🙌` });
+    return json({ ok: true, code, friend: { uid: fid, ...fr.profile } });
+  }
+  if (action === 'timeline') {
+    const meData = await callDO(me, 'me', { device: payload.device });
+    const ids = [uid, ...Object.keys(meData.friends || {})].slice(0, 45);
+    const lists = await Promise.all(ids.map(async id => {
+      const d = await callDO(userStub(env, id), 'i-posts', {});
+      return (d.posts || []).map(p => ({
+        id: p.id, at: p.at, text: p.text, img: p.img ? `/u/img/${id}/${p.img}` : null,
+        likes: (p.likes || []).length, liked: (p.likes || []).includes(uid),
+        author: { uid: id, name: d.profile ? d.profile.name : '?', color: d.profile ? d.profile.color : '#64748b' }, mine: id === uid,
+      }));
+    }));
+    return json({ ok: true, posts: lists.flat().sort((a, b) => b.at - a.at).slice(0, 120) });
+  }
+  if (action === 'like') {
+    const ownerUid = String(payload.owner || '');
+    if (!UID_RE.test(ownerUid)) return json({ error: 'inválido' }, 400);
+    return json(await callDO(userStub(env, ownerUid), 'i-like', { post: String(payload.post || ''), liker: uid }));
+  }
+  if (action === 'friends-add-to-group') {
+    const code = String(payload.code || '');
+    if (!CODE_RE.test(code)) return json({ error: 'grupo inválido' }, 400);
+    const meData = await callDO(me, 'me', { device: payload.device });
+    const g = env.GROUP.get(env.GROUP.idFromName(code));
+    const members = {};
+    for (const fid of (payload.friends || []).slice(0, 50)) {
+      if (!meData.friends || !meData.friends[fid]) continue;
+      const fr = await callDO(userStub(env, fid), 'i-whois', {});
+      if (!fr.owner) continue;
+      members[fr.owner] = { ...fr.profile };
+      await callDO(userStub(env, fid), 'i-addchat', { code, kind: 'group' });
+    }
+    const out = await callDO(g, 'internal-add', { members, by: mine.profile.name, byDevice: payload.device });
+    return json(out);
+  }
+  return me.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action, payload }) });
 }
 
 export default {
@@ -259,6 +475,12 @@ export default {
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') {
       return json({ ok: true, app: 'verbum-push', publicKey: env.VAPID_PUBLIC_KEY });
+    }
+    if (url.pathname.startsWith('/u/')) return userRoute(req, env, url);
+    if (req.method === 'GET' && url.pathname === '/g/ws') {
+      const code = url.searchParams.get('code') || '';
+      if (!CODE_RE.test(code) || !DEVICE_RE.test(url.searchParams.get('device') || '')) return new Response('inválido', { status: 400 });
+      return env.GROUP.get(env.GROUP.idFromName(code)).fetch(req);
     }
     if (req.method === 'POST' && url.pathname.startsWith('/g/')) {
       let payload;

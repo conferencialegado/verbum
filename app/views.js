@@ -115,7 +115,7 @@ function homeView() {
       <button data-action="tab" data-tab="bible"><span class="pv-qi">📖</span><b>Bíblia</b><small>${esc(BOOKS[lr.b][0])} ${lr.c}</small></button>
       <button data-action="new-msg"><span class="pv-qi">✍️</span><b>Novo esboço</b><small>${data.messages.length} no total</small></button>
       <button data-action="tab" data-tab="agenda"><span class="pv-qi">🗓️</span><b>Agenda</b><small>${next ? `${fmtHour(next.at)} · ${new Date(next.at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}` : 'Livre'}</small></button>
-      <button data-action="com-go" data-value="groups"><span class="pv-qi">👥</span><b>Grupos</b><small>${(data.groups || []).length} ${(data.groups || []).length === 1 ? 'grupo' : 'grupos'}</small></button>
+      <button data-action="com-go" data-value="groups"><span class="pv-qi">👥</span><b>Conversas</b><small>${(data.groups || []).length} ${(data.groups || []).length === 1 ? 'grupo' : 'grupos'}</small></button>
     </div>
 
     ${next ? `
@@ -231,7 +231,10 @@ const G = {
     const fresh = out.msgs.filter(m => !ids.has(m.id));
     G.cache[code] = { info: out.info, members: out.members, progress: out.progress, msgs: [...c.msgs, ...fresh].slice(-500), at: Date.now() };
     const g = (data.groups || []).find(x => x.code === code);
-    if (g && g.name !== out.info.name) { g.name = out.info.name; save(); }
+    if (g && out.info.kind === 'dm') {
+      const other = out.members.find(m => !m.me);
+      if (other && (g.kind !== 'dm' || g.name !== other.name)) { g.kind = 'dm'; g.name = other.name; g.color = other.color; save(); }
+    } else if (g && g.name !== out.info.name) { g.name = out.info.name; save(); }
     return fresh.length;
   },
   unread(code) {
@@ -279,7 +282,7 @@ function communityView() {
     </div>
     <div class="pv-tabs">
       <button class="${tab === 'devos' ? 'on' : ''}" data-action="com-go" data-value="devos">Devocionais</button>
-      <button class="${tab === 'groups' ? 'on' : ''}" data-action="com-go" data-value="groups">Grupos${totalUnread ? ` <i>${totalUnread}</i>` : ''}</button>
+      <button class="${tab === 'groups' ? 'on' : ''}" data-action="com-go" data-value="groups">Conversas${totalUnread ? ` <i>${totalUnread}</i>` : ''}</button>
       <button class="${tab === 'feed' ? 'on' : ''}" data-action="com-go" data-value="feed">Mural</button>
     </div>
     ${tab === 'devos' ? devosHome() : tab === 'groups' ? groupsHome() : feedView()}

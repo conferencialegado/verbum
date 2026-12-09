@@ -16,6 +16,10 @@ class_name = "Device"
 name = "GROUP"
 class_name = "Group"
 
+[[durable_objects.bindings]]
+name = "USER"
+class_name = "User"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Device"]
@@ -23,3 +27,7 @@ new_sqlite_classes = ["Device"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Group"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["User"]
