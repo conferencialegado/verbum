@@ -10,8 +10,13 @@ function profile() {
   return data.profile;
 }
 const initials = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-const avatar = (name, color, size = 34) =>
-  `<span class="pv-av" style="--c:${esc(color || '#64748b')};--s:${size}px">${esc(initials(name))}</span>`;
+const photoSrc = u => !u ? '' : /^(data:|https?:)/.test(u) ? u : `${G.base()}${u}`;
+function avatar(name, color, size = 34, photo = '') {
+  const src = photoSrc(photo);
+  return src
+    ? `<img class="pv-av" src="${esc(src)}" alt="" style="--s:${size}px;--c:${esc(color || '#64748b')}" loading="lazy">`
+    : `<span class="pv-av" style="--c:${esc(color || '#64748b')};--s:${size}px">${esc(initials(name))}</span>`;
+}
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 const timeAgo = ts => {
   const m = Math.round((Date.now() - ts) / 60000);
@@ -217,7 +222,7 @@ const G = {
     const p = profile();
     const res = await fetch(`${G.base()}/g/${action}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ device: G.device(), name: p.name || 'Sem nome', color: p.color, ...payload }),
+      body: JSON.stringify({ device: G.device(), uid: (data.account || {}).uid || '', name: p.name || 'Sem nome', color: p.color, photo: p.photo || '', ...payload }),
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(out.error || `erro ${res.status}`), { status: res.status });

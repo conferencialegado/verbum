@@ -20,6 +20,10 @@ class_name = "Group"
 name = "USER"
 class_name = "User"
 
+[[durable_objects.bindings]]
+name = "AUTH"
+class_name = "Auth"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Device"]
@@ -31,3 +35,7 @@ new_sqlite_classes = ["Group"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["User"]
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Auth"]

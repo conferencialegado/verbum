@@ -175,7 +175,7 @@ export class Group extends DurableObject {
     const { action, payload } = await req.json();
     const st = this.ctx.storage;
     const device = payload.device;
-    const me = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6' };
+    const me = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6', photo: str(payload.photo, 80), uid: str(payload.uid, 10) };
     let info = await st.get('info');
 
     if (action === 'create') {
@@ -211,7 +211,7 @@ export class Group extends DurableObject {
       return json({ ok: true });
     }
     if (!members[device]) return json({ error: 'você não está neste grupo' }, 403);
-    if (members[device].name !== me.name || members[device].color !== me.color) {
+    if (members[device].name !== me.name || members[device].color !== me.color || members[device].photo !== me.photo || (me.uid && members[device].uid !== me.uid)) {
       members[device] = { ...members[device], ...me };
       await st.put('members', members);
     }
@@ -221,7 +221,7 @@ export class Group extends DurableObject {
       const since = Number(payload.since) || 0;
       return json({
         ok: true, info,
-        members: Object.entries(members).map(([d, m]) => ({ id: d.slice(0, 8), name: m.name, color: m.color, me: d === device })),
+        members: Object.entries(members).map(([d, m]) => ({ id: d.slice(0, 8), name: m.name, color: m.color, photo: m.photo || '', uid: m.uid || '', me: d === device })),
         progress: (await st.get('progress')) || {},
         msgs: msgs.filter(m => m.at > since).map(m => ({ ...m, mine: m.device === device, device: undefined })),
       });
@@ -240,7 +240,14 @@ export class Group extends DurableObject {
         content: payload.content ? str(payload.content, 60000) : undefined,
       } : null;
       await st.put('info', info);
-      if (info.reading) await this.addMsg({ kind: 'system', text: `${me.name} começou a leitura em grupo: ${info.reading.title}`, device }, members, true, info);
+      if (info.reading) {
+        await this.addMsg({ kind: 'system', text: `${me.name} começou a leitura em grupo: ${info.reading.title}`, device }, members, true, info);
+        const code = str(payload.code, 10);
+        this.ctx.waitUntil(Promise.all(Object.entries(members).filter(([d, m]) => d !== device && m.uid).map(([, m]) =>
+          this.env.USER.get(this.env.USER.idFromName(m.uid)).fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'i-inbox', payload: {
+            type: 'devo', text: `${me.name} convidou você para ler “${info.reading.title}” no grupo ${info.name}`, from: { name: me.name, color: me.color, photo: me.photo }, code, series: info.reading.series, day: info.reading.day,
+          } }) }).catch(() => {}))));
+      }
       return json({ ok: true, info });
     }
     if (action === 'done') {
@@ -308,6 +315,26 @@ export class User extends DurableObject {
 
     // ---- chamadas internas (entre servidores)
     if (action === 'i-whois') return json({ owner, profile });
+    if (action === 'i-inbox') {
+      const inbox = (await st.get('inbox')) || [];
+      inbox.push({ id: crypto.randomUUID().slice(0, 10), at: Date.now(), read: false, ...payload });
+      await st.put('inbox', inbox.slice(-150));
+      return json({ ok: true });
+    }
+    if (action === 'i-request') {
+      const reqs = (await st.get('requests')) || {};
+      const friends = (await st.get('friends')) || {};
+      if (friends[payload.from.uid]) return json({ ok: true, already: true });
+      reqs[payload.from.uid] = { ...payload.from, at: Date.now() };
+      await st.put('requests', reqs);
+      return json({ ok: true });
+    }
+    if (action === 'i-unrequest') {
+      const reqs = (await st.get('requests')) || {};
+      delete reqs[payload.uid];
+      await st.put('requests', reqs);
+      return json({ ok: true });
+    }
     if (action === 'i-posts') return json({ profile, posts: ((await st.get('posts')) || []).slice(-60) });
     if (action === 'i-like') {
       const posts = (await st.get('posts')) || [];
@@ -345,14 +372,32 @@ export class User extends DurableObject {
     // ---- chamadas do dono da conta
     if (action === 'register') {
       if (owner && owner !== payload.device) return json({ error: 'conta já existe' }, 409);
-      const p = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6', bio: str(payload.bio, 140) };
+      const p = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6', bio: str(payload.bio, 160), photo: profile ? profile.photo || '' : '' };
       await st.put({ owner: payload.device, profile: p });
       return json({ ok: true, profile: p });
     }
     if (!owner || owner !== payload.device) return json({ error: 'sem permissão' }, 403);
 
     if (action === 'me') {
-      return json({ ok: true, profile, friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {} });
+      return json({ ok: true, profile, friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {}, requests: (await st.get('requests')) || {}, inbox: ((await st.get('inbox')) || []).slice(-60).reverse() });
+    }
+    if (action === 'inbox-read') {
+      const inbox = ((await st.get('inbox')) || []).map(n => ({ ...n, read: true }));
+      await st.put('inbox', inbox);
+      return json({ ok: true });
+    }
+    if (action === 'photo') {
+      const img = typeof payload.img === 'string' && IMG_RE.test(payload.img) && payload.img.length < 400000 ? payload.img : null;
+      const old = profile && profile.photo ? profile.photo.split('/').pop() : null;
+      if (old) await st.delete(`img:${old}`);
+      const p = { ...(profile || {}) };
+      if (img) {
+        const key = `av-${crypto.randomUUID().slice(0, 8)}`;
+        await st.put(`img:${key}`, img);
+        p.photo = `/u/img/${payload.uid}/${key}`;
+      } else p.photo = '';
+      await st.put('profile', p);
+      return json({ ok: true, profile: p });
     }
     if (action === 'addchat') {
       const chats = (await st.get('chats')) || {};
@@ -395,6 +440,103 @@ const callDO = async (stub, action, payload) => {
   return r.json();
 };
 
+// ---------- Login com e-mail e senha ----------
+const LOGIN_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+async function hashPass(password, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+const randStr = (n, abc = 'abcdefghijkmnpqrstuvwxyz23456789') => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => abc[b % abc.length]).join('');
+
+export class Auth extends DurableObject {
+  async fetch(req) {
+    const { action, payload } = await req.json();
+    const st = this.ctx.storage;
+    const acc = await st.get('acc');
+    if (action === 'lookup') return json({ uid: acc ? acc.uid : null });
+    if (action === 'signup') {
+      if (acc) return json({ error: 'Já existe uma conta com este e-mail. Toque em Entrar.' }, 409);
+      const salt = randStr(16);
+      const rec = { uid: payload.uid, key: payload.key, salt, hash: await hashPass(payload.password, salt), created: Date.now() };
+      await st.put('acc', rec);
+      return json({ ok: true, uid: rec.uid, key: rec.key });
+    }
+    if (action === 'login') {
+      if (!acc) return json({ error: 'E-mail ou senha incorretos.' }, 401);
+      const fails = ((await st.get('fails')) || []).filter(t => t > Date.now() - 15 * 60e3);
+      if (fails.length >= 8) return json({ error: 'Muitas tentativas. Espere 15 minutos.' }, 429);
+      if ((await hashPass(payload.password, acc.salt)) !== acc.hash) {
+        fails.push(Date.now());
+        await st.put('fails', fails);
+        return json({ error: 'E-mail ou senha incorretos.' }, 401);
+      }
+      await st.delete('fails');
+      return json({ ok: true, uid: acc.uid, key: acc.key });
+    }
+    if (action === 'password') {
+      if (!acc || (await hashPass(payload.old, acc.salt)) !== acc.hash) return json({ error: 'Senha atual incorreta.' }, 401);
+      acc.salt = randStr(16);
+      acc.hash = await hashPass(payload.password, acc.salt);
+      await st.put('acc', acc);
+      return json({ ok: true });
+    }
+    return json({ error: 'ação desconhecida' }, 400);
+  }
+}
+
+async function authRoute(req, env, url) {
+  let payload;
+  try { payload = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+  const action = url.pathname.slice(3);
+  const login = String(payload.login || '').trim().toLowerCase();
+  if (!LOGIN_RE.test(login)) return json({ error: 'Digite um e-mail válido.' }, 400);
+  const password = String(payload.password || '');
+  if (password.length < 6 || password.length > 200) return json({ error: 'A senha precisa ter pelo menos 6 caracteres.' }, 400);
+  const auth = env.AUTH.get(env.AUTH.idFromName(login));
+  if (action === 'login') return auth.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'login', payload: { password } }) });
+  if (action === 'password') {
+    if (String(payload.newPassword || '').length < 6) return json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' }, 400);
+    return auth.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'password', payload: { old: password, password: payload.newPassword } }) });
+  }
+  if (action === 'signup') {
+    // Quem já usa o app pode transformar a conta deste aparelho em conta com login
+    let uid = String(payload.uid || ''), key = String(payload.device || '');
+    let adopt = false;
+    if (UID_RE.test(uid) && DEVICE_RE.test(key)) {
+      const who = await callDO(userStub(env, uid), 'i-whois', {});
+      adopt = who.owner === key;
+    }
+    if (!adopt) { uid = randStr(10); key = randStr(32, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'); }
+    const out = await callDO(auth, 'signup', { uid, key, password });
+    if (out.error) return json(out, 409);
+    if (!adopt) await callDO(userStub(env, uid), 'register', { device: key, name: str(payload.name, 40) || login.split('@')[0], color: str(payload.color, 16) || '#f97316' });
+    return json({ ok: true, uid, key, adopted: adopt });
+  }
+  return json({ error: 'não encontrado' }, 404);
+}
+
+async function pushTo(env, device, title, body, url = './index.html#avisos') {
+  if (!device) return;
+  try { await env.DEVICE.get(env.DEVICE.idFromName(device)).fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'notify', payload: { title, body, url } }) }); } catch { /* ignora */ }
+}
+
+async function makeFriends(env, a, b) {
+  // a e b: { uid, owner, profile }
+  const code = await pairCode(a.uid, b.uid);
+  const g = env.GROUP.get(env.GROUP.idFromName(code));
+  await callDO(g, 'internal-create', {
+    kind: 'dm', groupName: 'Conversa', device: a.owner,
+    members: { [a.owner]: { ...a.profile, uid: a.uid, joined: Date.now() }, [b.owner]: { ...b.profile, uid: b.uid, joined: Date.now() } },
+  });
+  await callDO(userStub(env, a.uid), 'i-friend', { code, friend: { uid: b.uid, ...b.profile } });
+  await callDO(userStub(env, b.uid), 'i-friend', { code, friend: { uid: a.uid, ...a.profile } });
+  await callDO(userStub(env, a.uid), 'i-unrequest', { uid: b.uid });
+  await callDO(userStub(env, b.uid), 'i-unrequest', { uid: a.uid });
+  await callDO(g, 'post', { device: a.owner, name: a.profile.name, color: a.profile.color, kind: 'chat', text: `${a.profile.name} e ${b.profile.name} agora são amigos 🙌` });
+  return code;
+}
+
 async function userRoute(req, env, url) {
   if (req.method === 'GET' && url.pathname.startsWith('/u/img/')) {
     const [, , , uid, img] = url.pathname.split('/');
@@ -413,24 +555,44 @@ async function userRoute(req, env, url) {
   const mine = await callDO(me, 'i-whois', {});
   const isOwner = mine.owner === payload.device;
 
-  if (action === 'befriend' || action === 'timeline' || action === 'like' || action === 'friends-add-to-group') {
+  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline'].includes(action)) {
     if (!isOwner) return json({ error: 'sem permissão' }, 403);
   }
   if (action === 'befriend') {
+    // Pelo link de amizade: o dono do link já convidou, então a amizade é criada na hora
     const fid = String(payload.friend || '');
     if (!UID_RE.test(fid) || fid === uid) return json({ error: 'amigo inválido' }, 400);
     const fr = await callDO(userStub(env, fid), 'i-whois', {});
     if (!fr.owner) return json({ error: 'este link de amizade não existe' }, 404);
-    const code = await pairCode(uid, fid);
-    const g = env.GROUP.get(env.GROUP.idFromName(code));
-    await callDO(g, 'internal-create', {
-      kind: 'dm', groupName: 'Conversa', device: payload.device,
-      members: { [payload.device]: { ...mine.profile, joined: Date.now() }, [fr.owner]: { ...fr.profile, joined: Date.now() } },
-    });
-    await callDO(me, 'i-friend', { code, friend: { uid: fid, ...fr.profile } });
-    await callDO(userStub(env, fid), 'i-friend', { code, friend: { uid, ...mine.profile } });
-    await callDO(g, 'post', { device: payload.device, name: mine.profile.name, color: mine.profile.color, kind: 'chat', text: `${mine.profile.name} e ${fr.profile.name} agora são amigos 🙌` });
+    const code = await makeFriends(env, { uid, owner: payload.device, profile: mine.profile }, { uid: fid, owner: fr.owner, profile: fr.profile });
+    await callDO(userStub(env, fid), 'i-inbox', { type: 'friend', text: `${mine.profile.name} aceitou seu convite e agora é seu amigo`, from: mine.profile, code });
+    await pushTo(env, fr.owner, 'Novo amigo no Verbum', `${mine.profile.name} agora é seu amigo`);
     return json({ ok: true, code, friend: { uid: fid, ...fr.profile } });
+  }
+  if (action === 'request') {
+    const login = String(payload.login || '').trim().toLowerCase();
+    if (!LOGIN_RE.test(login)) return json({ error: 'Digite o e-mail da pessoa.' }, 400);
+    const look = await callDO(env.AUTH.get(env.AUTH.idFromName(login)), 'lookup', {});
+    if (!look.uid) return json({ error: 'Ninguém usa o Verbum com este e-mail ainda.' }, 404);
+    if (look.uid === uid) return json({ error: 'Este é o seu e-mail.' }, 400);
+    const fr = await callDO(userStub(env, look.uid), 'i-whois', {});
+    const out = await callDO(userStub(env, look.uid), 'i-request', { from: { uid, ...mine.profile } });
+    if (!out.already) {
+      await callDO(userStub(env, look.uid), 'i-inbox', { type: 'request', text: `${mine.profile.name} quer ser seu amigo`, from: { uid, ...mine.profile } });
+      await pushTo(env, fr.owner, 'Pedido de amizade', `${mine.profile.name} quer ser seu amigo no Verbum`);
+    }
+    return json({ ok: true, name: fr.profile.name, already: !!out.already });
+  }
+  if (action === 'accept' || action === 'decline') {
+    const fid = String(payload.from || '');
+    const me2 = await callDO(me, 'me', { device: payload.device });
+    if (!me2.requests || !me2.requests[fid]) return json({ error: 'pedido não encontrado' }, 404);
+    if (action === 'decline') { await callDO(me, 'i-unrequest', { uid: fid }); return json({ ok: true }); }
+    const fr = await callDO(userStub(env, fid), 'i-whois', {});
+    const code = await makeFriends(env, { uid, owner: payload.device, profile: mine.profile }, { uid: fid, owner: fr.owner, profile: fr.profile });
+    await callDO(userStub(env, fid), 'i-inbox', { type: 'friend', text: `${mine.profile.name} aceitou seu pedido de amizade`, from: mine.profile, code });
+    await pushTo(env, fr.owner, 'Pedido aceito', `${mine.profile.name} aceitou seu pedido de amizade`);
+    return json({ ok: true, code });
   }
   if (action === 'timeline') {
     const meData = await callDO(me, 'me', { device: payload.device });
@@ -440,7 +602,7 @@ async function userRoute(req, env, url) {
       return (d.posts || []).map(p => ({
         id: p.id, at: p.at, text: p.text, img: p.img ? `/u/img/${id}/${p.img}` : null,
         likes: (p.likes || []).length, liked: (p.likes || []).includes(uid),
-        author: { uid: id, name: d.profile ? d.profile.name : '?', color: d.profile ? d.profile.color : '#64748b' }, mine: id === uid,
+        author: { uid: id, name: d.profile ? d.profile.name : '?', color: d.profile ? d.profile.color : '#64748b', photo: d.profile ? d.profile.photo || '' : '' }, mine: id === uid,
       }));
     }));
     return json({ ok: true, posts: lists.flat().sort((a, b) => b.at - a.at).slice(0, 120) });
@@ -460,8 +622,9 @@ async function userRoute(req, env, url) {
       if (!meData.friends || !meData.friends[fid]) continue;
       const fr = await callDO(userStub(env, fid), 'i-whois', {});
       if (!fr.owner) continue;
-      members[fr.owner] = { ...fr.profile };
+      members[fr.owner] = { ...fr.profile, uid: fid };
       await callDO(userStub(env, fid), 'i-addchat', { code, kind: 'group' });
+      await callDO(userStub(env, fid), 'i-inbox', { type: 'group', text: `${mine.profile.name} adicionou você a um grupo`, from: mine.profile, code });
     }
     const out = await callDO(g, 'internal-add', { members, by: mine.profile.name, byDevice: payload.device });
     return json(out);
@@ -477,6 +640,7 @@ export default {
       return json({ ok: true, app: 'verbum-push', publicKey: env.VAPID_PUBLIC_KEY });
     }
     if (url.pathname.startsWith('/u/')) return userRoute(req, env, url);
+    if (req.method === 'POST' && url.pathname.startsWith('/a/')) return authRoute(req, env, url);
     if (req.method === 'GET' && url.pathname === '/g/ws') {
       const code = url.searchParams.get('code') || '';
       if (!CODE_RE.test(code) || !DEVICE_RE.test(url.searchParams.get('device') || '')) return new Response('inválido', { status: 400 });

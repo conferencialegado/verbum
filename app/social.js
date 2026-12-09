@@ -28,7 +28,7 @@ const U = {
     const p = profile();
     if (!p.name) return false;
     if (!data.account || !data.account.registered || data.account.regName !== p.name || data.account.regColor !== p.color) {
-      await U.call('register', { name: p.name, color: p.color });
+      await U.call('register', { name: p.name, color: p.color, bio: p.bio || '' });
       data.account.registered = true; data.account.regName = p.name; data.account.regColor = p.color;
       save();
     }
@@ -55,6 +55,11 @@ const U = {
 const chatName = (g, c) => g && g.kind === 'dm'
   ? (g.name || (c && (c.members.find(m => !m.me) || {}).name) || 'Conversa')
   : ((c && c.info.name) || (g && g.name) || 'Grupo');
+const chatPhoto = (g, c) => {
+  if (!g || g.kind !== 'dm') return '';
+  const f = U.me && U.me.friends && g.uid ? U.me.friends[g.uid] : null;
+  return (f && f.photo) || (c && (c.members.find(m => !m.me) || {}).photo) || '';
+};
 const chatColor = (g, c) => g && g.kind === 'dm' ? (g.color || (c && (c.members.find(m => !m.me) || {}).color) || '#334155') : '#1e293b';
 const lastOf = code => { const c = G.cache[code]; return c && [...c.msgs].reverse().find(m => m.kind !== 'post'); };
 
@@ -63,26 +68,32 @@ function accountGate() {
   return `
     <div class="pv-welcome">
       <div class="pv-eyebrow">Sua conta no Verbum</div>
-      <h2>Como seus amigos vão te ver?</h2>
-      <p class="pv-muted">Seu nome aparece nas conversas, nos grupos e no mural.</p>
-      <input class="pv-in" id="acc-name" placeholder="Ex.: Pr. Wesley Santos" autocomplete="name" value="${esc(profile().name || '')}">
-      <button class="pv-btn accent" data-action="acc-create">Continuar</button>
-      ${state.gErr ? `<p class="pv-err">${esc(state.gErr)}</p>` : ''}
+      <h2>Entre para conversar com seus amigos</h2>
+      <p class="pv-muted">Crie sua conta com e-mail e senha. Seu perfil, amigos, conversas e mural ficam guardados nela.</p>
+      <button class="pv-btn accent" data-action="open-gate">Entrar ou criar conta</button>
     </div>`;
 }
+actions['open-gate'] = () => showGate();
 
 // ---------- Lista de conversas ----------
 function groupsHome() {
   if (!G.base()) return serverOff();
-  if (!profile().name || !(data.account && data.account.registered)) return accountGate();
+  if (!data.account || !data.account.login) return accountGate();
   if (!U.me && !U.syncing) { U.syncing = true; U.sync().then(() => { (data.groups || []).forEach(g => G.refresh(g.code).then(() => softRender()).catch(() => {})); softRender(); }).catch(() => {}).finally(() => { U.syncing = false; }); }
+  U.pending = U.pending || new Set();
+  (data.groups || []).forEach(g => {
+    if (!G.cache[g.code] && !U.pending.has(g.code)) {
+      U.pending.add(g.code);
+      G.refresh(g.code).then(() => softRender()).catch(() => {}).finally(() => U.pending.delete(g.code));
+    }
+  });
   poll();
   const p = profile();
   const friends = Object.entries((U.me && U.me.friends) || {}).map(([uid, f]) => ({ uid, ...f }));
   const chats = (data.groups || []).slice().sort((a, b) => ((lastOf(b.code) || {}).at || 0) - ((lastOf(a.code) || {}).at || 0));
   const msg = `Vamos ser amigos no Verbum? Toque para me adicionar: ${U.friendLink()}`;
   return `
-    <div class="pv-me">${avatar(p.name, p.color, 44)}
+    <div class="pv-me">${avatar(p.name, p.color, 44, p.photo)}
       <div style="flex:1;min-width:0"><b>${esc(p.name)}</b><small>${friends.length} ${friends.length === 1 ? 'amigo' : 'amigos'}</small></div>
       <button class="pv-btn ghost sm" data-action="soc-menu">＋</button>
     </div>
@@ -94,12 +105,13 @@ function groupsHome() {
           <a class="pv-btn accent sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar meu link no WhatsApp</a>
           <button class="pv-btn ghost sm" data-action="copy-invite" data-text="${esc(U.friendLink())}">Copiar link</button>
         </div>
+        <div class="pv-row"><input class="pv-in" id="f-email" type="email" placeholder="Ou digite o e-mail da pessoa" style="flex:1"><button class="pv-btn ghost sm" data-action="friend-email">Pedir amizade</button></div>
         <div class="pv-row"><input class="pv-in" id="g-code" placeholder="Colou um link de amigo ou de grupo? Cole aqui" style="flex:1"><button class="pv-btn ghost sm" data-action="soc-paste">Entrar</button></div>
         <hr class="pv-hr">
         <b>Novo grupo</b>
         <input class="pv-in" id="g-name" placeholder="Nome do grupo (ex.: Pastores Legado)">
         ${friends.length ? `<div class="pv-pick">${friends.map(f => `
-          <label><input type="checkbox" class="g-friend" value="${f.uid}"> ${avatar(f.name, f.color, 26)} ${esc(f.name)}</label>`).join('')}</div>`
+          <label><input type="checkbox" class="g-friend" value="${f.uid}"> ${avatar(f.name, f.color, 26, f.photo)} ${esc(f.name)}</label>`).join('')}</div>`
           : '<p class="pv-muted" style="margin:0">Adicione amigos para colocá-los no grupo. Depois dá para convidar por link também.</p>'}
         <button class="pv-btn accent" data-action="group-create">Criar grupo</button>
       </div>` : ''}
@@ -111,7 +123,7 @@ function groupsHome() {
       const name = chatName(g, c);
       return `
         <button class="pv-gitem" data-action="group-open" data-code="${g.code}">
-          ${g.kind === 'dm' ? avatar(name, chatColor(g, c), 50) : `<span class="pv-av group" style="--s:50px">${esc(initials(name))}</span>`}
+          ${g.kind === 'dm' ? avatar(name, chatColor(g, c), 50, chatPhoto(g, c)) : `<span class="pv-av group" style="--s:50px">${esc(initials(name))}</span>`}
           <span class="pv-gtext"><b>${esc(name)}</b>
             <small>${last ? `${last.kind === 'system' ? '' : `${esc(last.mine ? 'Você' : (g.kind === 'dm' ? '' : (last.name || '').split(' ')[0]))}${last.mine || g.kind !== 'dm' ? ': ' : ''}`}${esc(last.text.slice(0, 70))}` : g.kind === 'dm' ? 'Conversa' : 'Grupo'}</small></span>
           <span class="pv-gside">${last ? `<small>${timeAgo(last.at)}</small>` : ''}${un ? `<i>${un}</i>` : ''}</span>
@@ -163,7 +175,7 @@ function groupView() {
   return `
     <div class="pv-ghead">
       <button class="pv-back flat" data-action="group-close" aria-label="Voltar">←</button>
-      ${isDm ? avatar(name, chatColor(g, c), 38) : `<span class="pv-av group" style="--s:38px">${esc(initials(name))}</span>`}
+      ${isDm ? avatar(name, chatColor(g, c), 38, chatPhoto(g, c)) : `<span class="pv-av group" style="--s:38px">${esc(initials(name))}</span>`}
       <div style="flex:1;min-width:0" ${isDm ? '' : 'data-action="g-info" role="button"'}><b>${esc(name)}</b>
         <small>${isDm ? (U.ws && U.ws.readyState === 1 ? 'conectado' : 'conversa') : c ? c.members.map(m => esc(m.me ? 'Você' : m.name.split(' ')[0])).join(', ') : 'Carregando…'}</small></div>
       ${isDm ? '' : `<button class="pv-btn ghost sm" data-action="g-info">Info</button>`}
@@ -172,9 +184,9 @@ function groupView() {
     ${!isDm && state.gInfo && c ? `
       <div class="pv-sheet">
         <b>${c.members.length} participantes</b>
-        <div class="pv-members">${c.members.map(m => `<span>${avatar(m.name, m.color, 34)}<small>${esc(m.me ? 'Você' : m.name.split(' ')[0])}</small></span>`).join('')}</div>
+        <div class="pv-members">${c.members.map(m => `<span>${avatar(m.name, m.color, 34, m.photo)}<small>${esc(m.me ? 'Você' : m.name.split(' ')[0])}</small></span>`).join('')}</div>
         ${friends.length ? `<b>Adicionar amigos</b><div class="pv-pick">${friends.filter(f => !c.members.some(m => m.name === f.name)).map(f => `
-          <label><input type="checkbox" class="g-friend" value="${f.uid}"> ${avatar(f.name, f.color, 26)} ${esc(f.name)}</label>`).join('') || '<span class="pv-muted">Todos os seus amigos já estão aqui.</span>'}</div>
+          <label><input type="checkbox" class="g-friend" value="${f.uid}"> ${avatar(f.name, f.color, 26, f.photo)} ${esc(f.name)}</label>`).join('') || '<span class="pv-muted">Todos os seus amigos já estão aqui.</span>'}</div>
           <button class="pv-btn accent sm" data-action="g-add-friends">Adicionar ao grupo</button>` : ''}
         <div class="pv-row">
           <a class="pv-btn ghost sm" href="https://wa.me/?text=${encodeURIComponent(`Entre no grupo "${name}" no Verbum: ${invite}`)}" target="_blank" rel="noopener">Convidar por link</a>
@@ -219,13 +231,13 @@ async function loadTimeline() {
 
 function feedView() {
   if (!G.base()) return serverOff();
-  if (!profile().name || !(data.account && data.account.registered)) return accountGate();
+  if (!data.account || !data.account.login) return accountGate();
   if (!U.tl || Date.now() - U.tlAt > 30000) loadTimeline();
   const p = profile();
   const d = state.draft || {};
   return `
     <div class="x-compose">
-      ${avatar(p.name, p.color, 42)}
+      ${avatar(p.name, p.color, 42, p.photo)}
       <div style="flex:1;min-width:0">
         <textarea class="x-text" id="post-input" rows="${d.img ? 2 : 3}" maxlength="600" placeholder="${d.quote ? 'Escreva a frase que vai por cima da foto' : 'O que Deus falou com você hoje?'}">${esc(state.postDraft || '')}</textarea>
         ${d.img ? `<div class="x-prev"><img src="${d.preview || d.img}" alt="Prévia"><button data-action="x-img-del" aria-label="Remover foto">✕</button></div>` : ''}
@@ -246,11 +258,11 @@ function postX(p) {
   const share = `${p.text ? `${p.text}\n\n` : ''}— ${p.author.name}, no Verbum`;
   return `
     <article class="x-post">
-      ${avatar(p.author.name, p.author.color, 42)}
+      ${avatar(p.author.name, p.author.color, 42, p.author.mine ? profile().photo : p.author.photo)}
       <div class="x-body">
         <header><b>${esc(p.mine ? profile().name : p.author.name)}</b><span>· ${timeAgo(p.at)}</span></header>
         ${p.text ? `<p>${esc(p.text)}</p>` : ''}
-        ${p.img ? `<img class="x-img" loading="lazy" src="${esc(G.base() + p.img)}" alt="Foto publicada por ${esc(p.author.name)}">` : ''}
+        ${p.img ? `<img class="x-img" loading="lazy" src="${esc(photoSrc(p.img))}" alt="Foto publicada por ${esc(p.author.name)}">` : ''}
         <footer>
           <button class="${p.liked ? 'liked' : ''}" data-action="x-like" data-owner="${p.author.uid}" data-post="${p.id}">${p.liked ? '♥' : '♡'} ${p.likes || ''}</button>
           <a href="https://wa.me/?text=${encodeURIComponent(share)}" target="_blank" rel="noopener">↗ Compartilhar</a>
