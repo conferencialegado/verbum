@@ -3,6 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+[ai]
+binding = "AI"
+
 [vars]
 VAPID_PUBLIC_KEY = "BCRnd6Ug5W_fQPPmGdFqfcVoK4DkdNq6jlLlkRgyODfuidJVYTA006xMteuRi5unpTDYEoVIlEa28TXuaQCov8Y"
 VAPID_SUBJECT = "https://conferencialegado.github.io/verbum/"

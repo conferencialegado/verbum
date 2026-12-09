@@ -315,6 +315,13 @@ export class User extends DurableObject {
 
     // ---- chamadas internas (entre servidores)
     if (action === 'i-whois') return json({ owner, profile });
+    if (action === 'i-aicount') {
+      const day = new Date().toISOString().slice(0, 10);
+      const k = `ai:${day}`;
+      const n = ((await st.get(k)) || 0) + 1;
+      await st.put(k, n);
+      return json({ n });
+    }
     if (action === 'i-inbox') {
       const inbox = (await st.get('inbox')) || [];
       inbox.push({ id: crypto.randomUUID().slice(0, 10), at: Date.now(), read: false, ...payload });
@@ -537,6 +544,66 @@ async function makeFriends(env, a, b) {
   return code;
 }
 
+// ---------- Lumen: assistente com IA gratuita (Cloudflare Workers AI) ----------
+const AI_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const AI_DAILY = 80;
+const LUMEN_SYSTEM = `Você é o Lumen, o assistente do Verbum, um app para pastores e líderes cristãos.
+Responda sempre em português do Brasil, com clareza, carinho pastoral e precisão.
+Use APENAS os dados do CONTEXTO para falar da agenda, dos esboços, das conversas, dos devocionais e do perfil da pessoa. Se algo não estiver no contexto, diga com honestidade que não encontrou, sem inventar.
+Para dúvidas sobre como usar o app, use o GUIA DO APP do contexto.
+Para perguntas bíblicas e teológicas, responda com fidelidade às Escrituras, cite referências (livro capítulo:versículo) e, quando houver diferentes posições entre tradições cristãs, apresente-as com respeito.
+Seja breve: no máximo uns 6 parágrafos curtos ou uma lista. Use **negrito** só para destacar o essencial. Nunca invente versículos, datas, nomes ou mensagens.`;
+
+async function aiAuth(env, uid, device) {
+  if (!UID_RE.test(uid || '') || !DEVICE_RE.test(device || '')) return { error: 'Entre na sua conta para usar o Lumen.', status: 401 };
+  const who = await callDO(userStub(env, uid), 'i-whois', {});
+  if (who.owner !== device) return { error: 'Entre na sua conta para usar o Lumen.', status: 401 };
+  const c = await callDO(userStub(env, uid), 'i-aicount', {});
+  if (c.n > AI_DAILY) return { error: 'Você chegou ao limite de perguntas de hoje. Amanhã o Lumen volta com tudo!', status: 429 };
+  return { ok: true };
+}
+
+async function aiRoute(req, env, url) {
+  if (!env.AI) return json({ error: 'IA indisponível no servidor.' }, 503);
+  if (url.pathname === '/ai/ask' && req.method === 'POST') {
+    let p;
+    try { p = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+    const auth = await aiAuth(env, p.uid, p.device);
+    if (auth.error) return json({ error: auth.error }, auth.status);
+    const history = (Array.isArray(p.messages) ? p.messages : []).slice(-10)
+      .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+      .map(m => ({ role: m.role, content: m.content.slice(0, 2000) }));
+    if (!history.length || history[history.length - 1].role !== 'user') return json({ error: 'pergunta vazia' }, 400);
+    const messages = [{ role: 'system', content: `${LUMEN_SYSTEM}\n\nCONTEXTO:\n${str(p.context, 14000)}` }, ...history];
+    try {
+      const out = await env.AI.run(AI_MODEL, { messages, max_tokens: 700, temperature: 0.4 });
+      const text = (out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '';
+      return json({ ok: true, text: String(text).trim() });
+    } catch (err) {
+      return json({ error: /limit|quota|429|neuron/i.test(String(err)) ? 'O limite gratuito de IA de hoje acabou. Amanhã o Lumen volta com tudo!' : 'O Lumen não conseguiu responder agora.' }, 503);
+    }
+  }
+  if (url.pathname === '/ai/listen' && req.method === 'POST') {
+    const auth = await aiAuth(env, url.searchParams.get('uid'), url.searchParams.get('device'));
+    if (auth.error) return json({ error: auth.error }, auth.status);
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (!buf.length || buf.length > 6e6) return json({ error: 'áudio inválido' }, 400);
+    let b64 = '';
+    for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+    b64 = btoa(b64);
+    try {
+      const out = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: b64, language: 'pt' });
+      return json({ ok: true, text: String((out && out.text) || '').trim() });
+    } catch {
+      try {
+        const out = await env.AI.run('@cf/openai/whisper', { audio: [...buf] });
+        return json({ ok: true, text: String((out && out.text) || '').trim() });
+      } catch { return json({ error: 'Não consegui entender o áudio.' }, 503); }
+    }
+  }
+  return json({ error: 'não encontrado' }, 404);
+}
+
 async function userRoute(req, env, url) {
   if (req.method === 'GET' && url.pathname.startsWith('/u/img/')) {
     const [, , , uid, img] = url.pathname.split('/');
@@ -640,6 +707,7 @@ export default {
       return json({ ok: true, app: 'verbum-push', publicKey: env.VAPID_PUBLIC_KEY });
     }
     if (url.pathname.startsWith('/u/')) return userRoute(req, env, url);
+    if (url.pathname.startsWith('/ai/')) return aiRoute(req, env, url);
     if (req.method === 'POST' && url.pathname.startsWith('/a/')) return authRoute(req, env, url);
     if (req.method === 'GET' && url.pathname === '/g/ws') {
       const code = url.searchParams.get('code') || '';

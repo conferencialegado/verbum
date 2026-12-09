@@ -77,6 +77,21 @@ jobs:
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Servidor no ar: $URL" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Teste do Lumen (IA)
+        if: steps.check.outputs.ready == 'true'
+        continue-on-error: true
+        run: |
+          URL="${{ steps.deploy.outputs.url }}"
+          sleep 10
+          BODY='{"login":"teste-lumen@verbum.app","password":"teste-lumen-2026","name":"Teste Lumen"}'
+          ACC=$(curl -s -X POST "$URL/a/signup" -H 'Content-Type: application/json' -d "$BODY")
+          echo "$ACC" | jq -e '.uid' >/dev/null || ACC=$(curl -s -X POST "$URL/a/login" -H 'Content-Type: application/json' -d "$BODY")
+          UIDV=$(echo "$ACC" | jq -r .uid); KEY=$(echo "$ACC" | jq -r .key)
+          ASK=$(jq -n --arg u "$UIDV" --arg k "$KEY" '{uid:$u, device:$k, context:"AGENDA: hoje 19h Encontro de pastores na Mevam Campo Bom", messages:[{role:"user", content:"Em uma frase: quem é você e o que tenho hoje?"}]}')
+          OUT=$(curl -s -X POST "$URL/ai/ask" -H 'Content-Type: application/json' -d "$ASK")
+          echo "Resposta do Lumen: $OUT"
+          echo "Lumen: $OUT" >> "$GITHUB_STEP_SUMMARY"
+
   app:
     name: App (GitHub Pages)
     needs: servidor

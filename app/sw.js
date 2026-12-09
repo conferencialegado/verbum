@@ -1,7 +1,7 @@
-const CACHE = 'verbum-v15';
+const CACHE = 'verbum-v16';
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css', 'reader.css', 'premium.css', 'notebook.css',
-  'config.js', 'content.js', 'bible.js', 'study.js', 'devos.js', 'app.js', 'views.js', 'notebook.js', 'social.js', 'demo.js', 'auth.js', 'share.js', 'push.js', 'manifest.json',
+  './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css', 'reader.css', 'premium.css', 'notebook.css', 'lumen.css',
+  'config.js', 'content.js', 'bible.js', 'study.js', 'devos.js', 'app.js', 'views.js', 'notebook.js', 'social.js', 'demo.js', 'auth.js', 'lumen.js', 'share.js', 'push.js', 'manifest.json',
   'icon-180.png', 'icon-192.png', 'icon-512.png',
 ];
 
