@@ -90,8 +90,9 @@ window.BibleStore = (() => {
         text = await res.text();
       }
       const json = JSON.parse(text);
-      await tx('readwrite', s => s.put({ id, credit: json.credit, books: json.books, at: Date.now() }, id));
       mem[id] = json.books;
+      // Guarda no aparelho; se o navegador não deixar (ex.: modo restrito), a versão vale só nesta sessão
+      try { await tx('readwrite', s => s.put({ id, credit: json.credit, books: json.books, at: Date.now() }, id)); } catch { /* ignora */ }
       (installed || (installed = new Set())).add(id);
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     } catch (err) {

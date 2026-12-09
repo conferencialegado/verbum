@@ -543,58 +543,113 @@ function chapterParts() {
   return verses ? verses.map(x => x.t) : [];
 }
 
+// Marcadores discretos para diferenciar as versões na comparação (sem repetir o nome em cada versículo)
+const READ_MARKS = ['var(--rd-ink)', 'var(--rd-mark2)', 'var(--rd-mark3)'];
+const shortName = id => ({
+  ARC1911: 'Almeida 1911', ONBV: 'Nova Bíblia Viva', BLIVRE: 'Bíblia Livre', BPM: 'Portuguesa Mundial',
+  BDL: 'Desbloqueada Literal', BLT: 'Livre Para Todos', TFTP: 'Para Tradutores', KJV: 'King James',
+  WEB: 'World English', RV1909: 'Reina-Valera',
+}[id] || (versionOf(id) || {}).name || id);
+
+function readPrefs() {
+  data.read = data.read || { theme: 'dark', size: 19 };
+  return data.read;
+}
+
 function readerView() {
   const [name, chapters] = BOOKS[state.book];
   const ch = state.chapter || 1;
   const lib = data.library.filter(id => versionOf(id));
   const cmp = compareList();
-  const hasMusic = !!music;
+  const prefs = readPrefs();
   const narrow = window.innerWidth < 760;
-  const mode = cmp.length > 1 ? (state.cmpMode || (narrow ? 'verse' : 'side')) : 'side';
+  const mode = cmp.length > 1 ? (state.cmpMode || (narrow ? 'verse' : 'side')) : 'single';
+  const hasMusic = !!music;
 
   return `
-    <div class="page-head">
-      <button class="btn ghost" data-action="back-books">← Livros</button>
-      <button class="btn sm ghost" data-action="versions-open">＋ Versões</button>
-    </div>
-    <h1 style="margin-top:14px">${esc(name)} <span class="muted" style="font-weight:600">${ch}</span></h1>
+    <div class="rd" style="--rd-size:${prefs.size}px">
+      <div class="rd-bar">
+        <button class="rd-icon" data-action="back-books" aria-label="Voltar aos livros">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <button class="rd-where" data-action="chap-picker">${esc(name)} ${ch} <span>▾</span></button>
+        <button class="rd-icon ${state.readPanel ? 'on' : ''}" data-action="read-panel" aria-label="Ajustes de leitura">Aa</button>
+      </div>
 
-    <div class="audio-bar">
-      <button class="btn sm ${tts.speaking ? 'accent' : 'ghost'}" data-action="tts">${tts.speaking ? '■ Parar leitura' : '▶ Ouvir capítulo'}</button>
-      <button class="btn sm ${amb.ctx ? 'accent' : 'ghost'}" data-action="amb">${amb.ctx ? '■ Parar som ambiente' : '♫ Som ambiente'}</button>
-      <label class="btn sm ghost" style="cursor:pointer">♪ Minha música<input type="file" accept="audio/*" id="music-file" hidden></label>
-      ${hasMusic ? `<button class="btn sm ${musicState.playing ? 'accent' : 'ghost'}" data-action="music-toggle">${musicState.playing ? '❚❚ Pausar' : '▶ Tocar'}</button>` : ''}
-    </div>
-    ${hasMusic ? `<p class="muted small">Tocando: ${esc(musicState.name)}</p>` : ''}
+      ${state.chapPicker ? `
+        <div class="rd-panel">
+          <div class="rd-label">Capítulos de ${esc(name)}</div>
+          <div class="rd-chaps">
+            ${Array.from({ length: chapters }, (_, i) => i + 1).map(n =>
+              `<button class="${n === ch ? 'on' : ''}" data-action="chapter" data-n="${n}">${n}</button>`).join('')}
+          </div>
+        </div>` : ''}
 
-    <div class="chap-rail">
-      ${Array.from({ length: chapters }, (_, i) => i + 1).map(n =>
-        `<button class="chap ${n === ch ? 'active' : ''}" data-action="chapter" data-n="${n}">${n}</button>`).join('')}
-    </div>
+      ${state.readPanel ? `
+        <div class="rd-panel">
+          <div class="rd-row">
+            <span class="rd-label">Fundo</span>
+            <div class="rd-seg">
+              <button class="${prefs.theme === 'dark' ? 'on' : ''}" data-action="read-theme" data-value="dark">● Preto</button>
+              <button class="${prefs.theme === 'light' ? 'on' : ''}" data-action="read-theme" data-value="light">○ Branco</button>
+            </div>
+          </div>
+          <div class="rd-row">
+            <span class="rd-label">Letra</span>
+            <div class="rd-seg">
+              <button data-action="read-size" data-dir="-1" aria-label="Diminuir letra" style="font-size:.85rem">A−</button>
+              <button class="on" disabled style="opacity:1">${prefs.size}</button>
+              <button data-action="read-size" data-dir="1" aria-label="Aumentar letra" style="font-size:1.1rem">A+</button>
+            </div>
+          </div>
+          <div class="rd-row" style="align-items:flex-start">
+            <span class="rd-label" style="padding-top:8px">Versões</span>
+            <div class="rd-vers">
+              ${lib.map(id => `<button class="${cmp.includes(id) ? 'on' : ''}" data-action="compare-toggle" data-value="${id}">${id}</button>`).join('')}
+              <button data-action="versions-open">＋</button>
+            </div>
+          </div>
+          ${cmp.length > 1 ? `
+            <div class="rd-row">
+              <span class="rd-label">Comparar</span>
+              <div class="rd-seg">
+                <button class="${mode === 'verse' ? 'on' : ''}" data-action="cmp-mode" data-value="verse">Verso a verso</button>
+                <button class="${mode === 'side' ? 'on' : ''}" data-action="cmp-mode" data-value="side">Lado a lado</button>
+              </div>
+            </div>` : ''}
+          <div class="rd-row">
+            <span class="rd-label">Ouvir</span>
+            <div class="rd-vers">
+              <button class="${tts.speaking ? 'on' : ''}" data-action="tts">${tts.speaking ? '■ Parar' : '▶ Capítulo'}</button>
+              <button class="${amb.ctx ? 'on' : ''}" data-action="amb">${amb.ctx ? '■ Ambiente' : '♫ Ambiente'}</button>
+              <label class="rd-file">♪ Música<input type="file" accept="audio/*" id="music-file" hidden></label>
+              ${hasMusic ? `<button class="${musicState.playing ? 'on' : ''}" data-action="music-toggle">${musicState.playing ? '❚❚' : '▶'} ${esc(musicState.name).slice(0, 18)}</button>` : ''}
+            </div>
+          </div>
+        </div>` : ''}
 
-    <div class="muted small" style="margin:6px 0 8px">Comparar versões <span style="opacity:.7">(até ${MAX_COMPARE})</span></div>
-    <div class="chips">
-      ${lib.length
-        ? lib.map(id => `<button class="chip ${cmp.includes(id) ? 'active' : ''}" data-action="compare-toggle" data-value="${id}">${id}</button>`).join('')
-        : '<span class="muted">Baixe uma versão para começar.</span>'}
-    </div>
-    ${cmp.length > 1 ? `
-      <div class="seg" style="margin:10px 0 4px">
-        <button class="${mode === 'verse' ? 'on' : ''}" data-action="cmp-mode" data-value="verse">Verso a verso</button>
-        <button class="${mode === 'side' ? 'on' : ''}" data-action="cmp-mode" data-value="side">Lado a lado</button>
-      </div>` : ''}
+      <article class="rd-page">
+        <header class="rd-head">
+          <div class="rd-book">${esc(name)}</div>
+          <div class="rd-chapter">${ch}</div>
+          <div class="rd-legend">
+            ${cmp.map((id, i) => `<span><i style="background:${READ_MARKS[i]}"></i>${esc(shortName(id))}</span>`).join('')}
+          </div>
+        </header>
 
-    ${mode === 'verse' ? verseByVerse(cmp) : `
-      <div class="reader" style="--cols:${Math.max(cmp.length, 1)}">
-        ${cmp.map(id => readerColumn(id)).join('')}
-      </div>`}
+        ${mode === 'verse' ? verseByVerse(cmp)
+          : mode === 'side' ? `<div class="rd-cols" style="--cols:${cmp.length}">${cmp.map((id, i) => readerColumn(id, i, true)).join('')}</div>`
+          : readerColumn(cmp[0], 0, false)}
 
-    <div class="row spread" style="margin-top:16px">
-      <button class="btn ghost" data-action="chapter-step" data-dir="-1" ${state.book === 0 && ch === 1 ? 'disabled' : ''}>← Anterior</button>
-      <button class="btn ghost" data-action="chapter-step" data-dir="1" ${state.book === BOOKS.length - 1 && ch === chapters ? 'disabled' : ''}>Próximo →</button>
+        <nav class="rd-nav">
+          <button data-action="chapter-step" data-dir="-1" ${state.book === 0 && ch === 1 ? 'disabled' : ''}>← Anterior</button>
+          <button data-action="chapter-step" data-dir="1" ${state.book === BOOKS.length - 1 && ch === chapters ? 'disabled' : ''}>Próximo →</button>
+        </nav>
+        <footer class="rd-credits">
+          ${cmp.filter(id => CREDITS[id]).map(id => `<p>${esc(CREDITS[id])}</p>`).join('')}
+        </footer>
+      </article>
     </div>
-    <p class="muted small hint">Toque nas palavras sublinhadas para ver o sentido original.</p>
-    ${cmp.filter(id => CREDITS[id]).map(id => `<p class="muted small ver-credit">${id}: ${esc(CREDITS[id])}</p>`).join('')}
   `;
 }
 
@@ -612,16 +667,14 @@ function missingHtml(id) {
     <div style="margin-top:12px"><button class="btn sm" data-action="import-open" data-value="${id}">Importar texto</button></div></div>`;
 }
 
-function readerColumn(id) {
-  const v = versionOf(id);
+function readerColumn(id, i, withHead) {
+  if (!id) return '<div class="empty-rail">Baixe uma versão para começar a leitura.</div>';
   const verses = versesOf(id, state.book, state.chapter || 1);
   return `
-    <section class="reader-col">
-      <div class="reader-col-head">
-        <div><strong>${id}</strong> <span class="muted small">${v ? esc(v.name) : ''}</span></div>
-      </div>
+    <section class="rd-col">
+      ${withHead ? `<div class="rd-colhead"><i style="background:${READ_MARKS[i]}"></i>${esc(shortName(id))}</div>` : ''}
       ${verses && verses.length
-        ? verses.map(x => `<p class="verse"><sup>${x.v}</sup>${glossify(x.t)}</p>`).join('')
+        ? `<div class="rd-text">${verses.map(x => `<span class="rd-v"><sup>${x.v}</sup>${glossify(x.t)} </span>`).join('')}</div>`
         : missingHtml(id)}
     </section>`;
 }
@@ -632,20 +685,17 @@ function verseByVerse(cmp) {
   const max = Math.max(0, ...lists.map(l => (l && l.length ? l[l.length - 1].v : 0)));
   const missing = cmp.map((id, i) => (!lists[i] || !lists[i].length ? `<div style="margin-bottom:10px">${missingHtml(id)}</div>` : '')).join('');
   if (!max) return missing;
-  const colors = cmp.map(id => (versionOf(id) || {}).color || '#64748b');
   let rows = '';
   for (let n = 1; n <= max; n++) {
     rows += `
-      <div class="vv">
-        <div class="vv-n">${n}</div>
-        <div class="vv-lines">
-          ${cmp.map((id, i) => maps[i].has(n)
-            ? `<p class="vv-line"><span class="vv-tag" style="--c:${colors[i]}">${id}</span>${glossify(maps[i].get(n))}</p>`
-            : '').join('')}
-        </div>
+      <div class="rd-vv">
+        <sup class="rd-n">${n}</sup>
+        ${cmp.map((id, i) => maps[i].has(n)
+          ? `<p class="rd-line m${i}">${glossify(maps[i].get(n))}</p>`
+          : '').join('')}
       </div>`;
   }
-  return missing + `<div class="vv-wrap">${rows}</div>`;
+  return missing + rows;
 }
 
 // ---------- Modais: importação e glossário ----------
@@ -1458,6 +1508,9 @@ function render() {
 
   if (state.modal) html += modalView();
   view.innerHTML = html;
+  const reading = !state.preach && !state.note && state.tab === 'bible' && state.book !== null && !state.showVersions;
+  document.body.classList.toggle('reading', reading);
+  document.body.dataset.read = reading ? readPrefs().theme : '';
   if (state.preach) startTicker();
 }
 
@@ -1478,7 +1531,7 @@ const actions = {
   testament: el => { state.testament = el.dataset.value; state.book = null; render(); },
   book: el => { state.book = +el.dataset.index; state.chapter = 1; render(); },
   'back-books': () => { stopSpeech(); state.book = null; state.chapter = null; render(); },
-  chapter: el => { stopSpeech(); state.chapter = +el.dataset.n; render(); },
+  chapter: el => { stopSpeech(); state.chapter = +el.dataset.n; state.chapPicker = false; render(); window.scrollTo(0, 0); },
   'version-read': el => {
     const id = el.dataset.value;
     const v = versionOf(id);
@@ -1507,6 +1560,15 @@ const actions = {
   'versions-open': () => { state.showVersions = true; state.book = null; stopSpeech(); render(); window.scrollTo(0, 0); },
   'versions-close': () => { state.showVersions = false; render(); },
   'cmp-mode': el => { state.cmpMode = el.dataset.value; render(); },
+  'read-panel': () => { state.readPanel = !state.readPanel; state.chapPicker = false; render(); },
+  'chap-picker': () => { state.chapPicker = !state.chapPicker; state.readPanel = false; render(); },
+  'read-theme': el => { readPrefs().theme = el.dataset.value; save(); render(); },
+  'read-size': el => {
+    const p = readPrefs();
+    p.size = Math.max(15, Math.min(28, p.size + (+el.dataset.dir)));
+    save();
+    render();
+  },
   'chapter-step': el => {
     stopSpeech();
     const dir = +el.dataset.dir;
