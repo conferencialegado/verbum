@@ -13,7 +13,7 @@ const CORS = {
 const DEVICE_RE = /^[A-Za-z0-9_-]{20,64}$/;
 const MAX_ITEMS = 300;
 const LATE_LIMIT = 6 * 3600e3;   // não envia lembretes atrasados mais de 6 h
-const SKIP_PAST = 2 * 60e3;      // ao sincronizar, ignora lembretes que já passaram
+const SKIP_PAST = 10 * 60e3;     // ao sincronizar, ignora lembretes que passaram há mais de 10 min
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', ...CORS } });
@@ -72,8 +72,23 @@ export class Device extends DurableObject {
         url: str(payload.url, 300) || './index.html#avisos',
         tag: 'verbum-teste',
       }, this.env);
+      await store.put('last', { at: Date.now(), status, title: 'Teste' });
       if (status === 404 || status === 410) await store.delete('sub');
       return json({ ok: status >= 200 && status < 300, status }, status >= 200 && status < 300 ? 200 : 502);
+    }
+
+    if (action === 'status') {
+      const items = (await store.get('items')) || [];
+      const sent = (await store.get('sent')) || {};
+      const pending = items.filter(i => sent[i.id] !== i.fireAt).sort((a, b) => a.fireAt - b.fireAt);
+      return json({
+        ok: true,
+        hasSub: !!(await store.get('sub')),
+        pending: pending.length,
+        next: pending[0] ? { at: pending[0].fireAt, title: pending[0].title } : null,
+        alarm: await store.getAlarm(),
+        last: (await store.get('last')) || null,
+      });
     }
 
     if (action === 'unsubscribe') {
@@ -123,6 +138,7 @@ export class Device extends DurableObject {
         sent[i.id] = i.fireAt;
         if (i.fireAt < now - LATE_LIMIT) continue;
         const status = await sendPush(sub, { title: i.title, body: i.body, url: i.url, tag: i.tag }, this.env);
+        await store.put('last', { at: Date.now(), status, title: i.title });
         if (status === 404 || status === 410) { await store.delete('sub'); break; }
       }
       await store.put('sent', sent);
@@ -139,7 +155,7 @@ export default {
       return json({ ok: true, app: 'verbum-push', publicKey: env.VAPID_PUBLIC_KEY });
     }
     const action = url.pathname.replace(/^\/+/, '');
-    if (req.method !== 'POST' || !['subscribe', 'sync', 'test', 'unsubscribe'].includes(action)) {
+    if (req.method !== 'POST' || !['subscribe', 'sync', 'test', 'status', 'unsubscribe'].includes(action)) {
       return json({ error: 'não encontrado' }, 404);
     }
     let payload;

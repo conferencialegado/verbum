@@ -1,4 +1,4 @@
-const CACHE = 'verbum-v7';
+const CACHE = 'verbum-v8';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css',
   'config.js', 'content.js', 'app.js', 'share.js', 'push.js', 'manifest.json',

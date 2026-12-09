@@ -52,7 +52,11 @@
     const now = Date.now();
     return data.events
       .map(e => {
-        const fireAt = e.at - (Number(e.remind) || 0) * 60000;
+        // Se o horário do lembrete já tinha passado quando o compromisso foi criado,
+        // avisa logo após a criação (o id do compromisso guarda a hora em que foi criado)
+        const created = parseInt(String(e.id).slice(0, -5), 36);
+        let fireAt = e.at - (Number(e.remind) || 0) * 60000;
+        if (Number.isFinite(created) && created > fireAt && created < e.at) fireAt = created;
         const lead = name ? `${name}, você tem` : 'Você tem';
         const where = (e.place || '').trim();
         const notes = (e.notes || '').trim();
@@ -66,7 +70,7 @@
           tag: `ev-${e.id}`,
         };
       })
-      .filter(i => i.fireAt > now - 2 * 60e3 && i.fireAt < now + 400 * 864e5)
+      .filter(i => i.fireAt > now - 10 * 60e3 && i.fireAt < now + 400 * 864e5)
       .sort((a, b) => a.fireAt - b.fireAt)
       .slice(0, 300);
   }
@@ -196,6 +200,7 @@
       return head + note + `
         <div class="sh-ok">✓ Notificações ativas${userName() ? ` para ${esc(userName())}` : ''}</div>
         <p class="muted small" style="margin:12px 0">Cada compromisso da agenda avisa no horário escolhido em “Lembrete”.</p>
+        <div id="push-status" class="muted small" style="margin:0 0 14px;line-height:1.6">Conferindo o servidor…</div>
         <button class="btn accent block" data-push="test">${bell} Enviar notificação de teste</button>
         <button class="btn ghost block" data-push="off" style="margin-top:10px">Desativar notificações</button>`;
     }
@@ -206,8 +211,30 @@
       <p class="muted small" style="margin-top:10px">O celular vai pedir permissão. Toque em <b>Permitir</b>.</p>`;
   }
 
+  const fmtWhen = ts => new Date(ts).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+  async function showStatus() {
+    const box = document.getElementById('push-status');
+    if (!box) return;
+    try {
+      clearTimeout(syncTimer);
+      await call('sync', { items: buildItems() });
+      lastSent = JSON.stringify(buildItems());
+      const st = await call('status', {});
+      if (!st.hasSub) { ls.del(K.on); render('A inscrição deste aparelho expirou. Ative as notificações de novo.'); return; }
+      const last = st.last
+        ? `Último envio: ${esc(st.last.title)} · ${fmtWhen(st.last.at)} · ${st.last.status >= 200 && st.last.status < 300 ? 'entregue à Apple/Google ✓' : `falhou (código ${st.last.status})`}`
+        : 'Nenhum envio ainda.';
+      const next = st.next ? `Próximo aviso: <b>${esc(st.next.title)}</b> · ${fmtWhen(st.next.at)}` : 'Nenhum aviso agendado. Crie um compromisso na Agenda.';
+      box.innerHTML = `${next}<br>${last}`;
+    } catch {
+      box.textContent = 'Não consegui falar com o servidor agora. Confira a internet.';
+    }
+  }
+
   function render(msg) {
     sheet.innerHTML = `<div class="sh-panel" role="dialog" aria-modal="true">${bodyHtml(msg)}</div>`;
+    showStatus();
   }
   function open(msg) {
     sheet.hidden = false;
