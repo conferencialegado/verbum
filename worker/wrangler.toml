@@ -12,6 +12,14 @@ VAPID_SUBJECT = "https://conferencialegado.github.io/verbum/"
 name = "DEVICE"
 class_name = "Device"
 
+[[durable_objects.bindings]]
+name = "GROUP"
+class_name = "Group"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Device"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Group"]

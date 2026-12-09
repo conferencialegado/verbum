@@ -437,27 +437,59 @@ function versionPoster(v) {
 
 // ---------- Bíblia ----------
 function bibleView() {
-  if (state.book !== null) return readerView();
   if (state.showVersions) return versionsView();
-  const mine = VERSIONS.filter(v => data.library.includes(v.id));
+  if (state.book === null) {
+    const lr = data.lastRead || { b: 42, c: 1 };
+    state.book = lr.b;
+    state.chapter = lr.c;
+  }
+  return readerView();
+}
+
+function bookPicker() {
+  const q = (state.bookQuery || '').trim().toLowerCase();
+  const items = BOOKS
+    .map((b, i) => ({ name: b[0], chapters: b[1], testament: b[2], index: i }))
+    .filter(b => state.testament === 'all' || b.testament === state.testament)
+    .filter(b => !q || norm(b.name).includes(norm(q)));
+  const sel = state.pickBook ?? state.book;
   return `
-    <div class="page-head">
-      <h1>Bíblia</h1>
-      <button class="btn sm accent" data-action="versions-open">＋ Versões</button>
-    </div>
+    <div class="rd-panel rd-picker">
+      <div class="rd-seg" style="justify-self:start">
+        ${[['all', 'Todos'], ['AT', 'Antigo'], ['NT', 'Novo']].map(([v, l]) =>
+          `<button class="${state.testament === v ? 'on' : ''}" data-action="pick-testament" data-value="${v}">${l}</button>`).join('')}
+      </div>
+      <input class="rd-search" id="book-search" placeholder="Buscar livro" value="${esc(state.bookQuery || '')}" autocomplete="off">
+      <div class="rd-books" id="book-grid">
+        ${items.map(b => `<button class="${b.index === sel ? 'on' : ''}" data-action="pick-book" data-index="${b.index}">${esc(b.name)}</button>`).join('') || '<span class="rd-label">Nenhum livro encontrado</span>'}
+      </div>
+      <div class="rd-label">Capítulos de ${esc(BOOKS[sel][0])}</div>
+      <div class="rd-chaps">
+        ${Array.from({ length: BOOKS[sel][1] }, (_, i) => i + 1).map(n =>
+          `<button class="${sel === state.book && n === (state.chapter || 1) ? 'on' : ''}" data-action="pick-chapter" data-n="${n}">${n}</button>`).join('')}
+      </div>
+    </div>`;
+}
 
-    <div class="rail-title">Sua biblioteca <span class="muted">toque para ler</span></div>
-    <div class="rail">${mine.length ? mine.map(versionPoster).join('') : '<p class="muted">Toque em “＋ Versões” para baixar uma Bíblia.</p>'}</div>
-
-    <div class="rail-title">Livros</div>
-    <div class="chips">
-      ${[['all', 'Todos'], ['AT', 'Antigo Testamento'], ['NT', 'Novo Testamento']]
-        .map(([v, l]) => `<button class="chip ${state.testament === v ? 'active' : ''}" data-action="testament" data-value="${v}">${l}</button>`)
-        .join('')}
-    </div>
-    <input class="input" id="book-search" placeholder="Buscar livro..." value="${esc(state.bookQuery)}">
-    <div id="book-grid" class="book-grid">${bookGridHtml()}</div>
-  `;
+function versionPanel(cmp) {
+  const lib = data.library.filter(id => versionOf(id) && hasText(id));
+  return `
+    <div class="rd-panel">
+      <div class="rd-label">Versão</div>
+      <div class="rd-verlist">
+        ${lib.map(id => `
+          <button class="${cmp[0] === id ? 'on' : ''}" data-action="ver-pick" data-value="${id}">
+            <b>${id}</b><span>${esc((versionOf(id) || {}).name || '')}</span>
+          </button>`).join('')}
+      </div>
+      <div class="rd-row" style="align-items:flex-start">
+        <span class="rd-label" style="padding-top:8px">Comparar com</span>
+        <div class="rd-vers">
+          ${lib.filter(id => id !== cmp[0]).map(id => `<button class="${cmp.includes(id) ? 'on' : ''}" data-action="compare-toggle" data-value="${id}">${id}</button>`).join('') || '<span class="rd-label">Baixe outra versão para comparar</span>'}
+        </div>
+      </div>
+      <button class="rd-wide" data-action="versions-open">＋ Baixar outras versões</button>
+    </div>`;
 }
 
 function versionRow(v) {
@@ -495,7 +527,7 @@ function versionsView() {
   const imp = VERSIONS.filter(v => v.imp);
   return `
     <div class="page-head">
-      <button class="btn ghost" data-action="versions-close">← Bíblia</button>
+      <button class="btn ghost" data-action="versions-close">← Voltar à leitura</button>
     </div>
     <h1 style="margin-top:14px">Versões da Bíblia</h1>
     <p class="muted small">Baixe uma vez e leia sem internet. Cada versão fica guardada no seu aparelho.</p>
@@ -569,21 +601,18 @@ function readerView() {
   return `
     <div class="rd" style="--rd-size:${prefs.size}px">
       <div class="rd-bar">
-        <button class="rd-icon" data-action="back-books" aria-label="Voltar aos livros">
-          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
-        </button>
         <button class="rd-where" data-action="chap-picker">${esc(name)} ${ch} <span>▾</span></button>
-        <button class="rd-icon ${state.readPanel ? 'on' : ''}" data-action="read-panel" aria-label="Ajustes de leitura">Aa</button>
+        <div class="rd-tools">
+          <button class="rd-pill ${state.verPanel ? 'on' : ''}" data-action="ver-panel">${cmp.length > 1 ? `${cmp[0]} +${cmp.length - 1}` : (cmp[0] || 'Versão')}</button>
+          <button class="rd-icon ${prefs.notes ? 'on' : ''}" data-action="notes-toggle" aria-label="${prefs.notes ? 'Fechar anotações' : 'Abrir anotações'}" title="Anotações">
+            <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>
+          </button>
+          <button class="rd-icon ${state.readPanel ? 'on' : ''}" data-action="read-panel" aria-label="Ajustes de leitura">Aa</button>
+        </div>
       </div>
 
-      ${state.chapPicker ? `
-        <div class="rd-panel">
-          <div class="rd-label">Capítulos de ${esc(name)}</div>
-          <div class="rd-chaps">
-            ${Array.from({ length: chapters }, (_, i) => i + 1).map(n =>
-              `<button class="${n === ch ? 'on' : ''}" data-action="chapter" data-n="${n}">${n}</button>`).join('')}
-          </div>
-        </div>` : ''}
+      ${state.chapPicker ? bookPicker() : ''}
+      ${state.verPanel ? versionPanel(cmp) : ''}
 
       ${state.readPanel ? `
         <div class="rd-panel">
@@ -600,13 +629,6 @@ function readerView() {
               <button data-action="read-size" data-dir="-1" aria-label="Diminuir letra" style="font-size:.85rem">A−</button>
               <button class="on" disabled style="opacity:1">${prefs.size}</button>
               <button data-action="read-size" data-dir="1" aria-label="Aumentar letra" style="font-size:1.1rem">A+</button>
-            </div>
-          </div>
-          <div class="rd-row" style="align-items:flex-start">
-            <span class="rd-label" style="padding-top:8px">Versões</span>
-            <div class="rd-vers">
-              ${lib.map(id => `<button class="${cmp.includes(id) ? 'on' : ''}" data-action="compare-toggle" data-value="${id}">${id}</button>`).join('')}
-              <button data-action="versions-open">＋</button>
             </div>
           </div>
           ${cmp.length > 1 ? `
@@ -753,9 +775,30 @@ function readerColumn(id, i, withHead) {
     <section class="rd-col">
       ${withHead ? `<div class="rd-colhead"><i style="background:${READ_MARKS[i]}"></i>${esc(shortName(id))}</div>` : ''}
       ${verses && verses.length
-        ? `<div class="rd-text">${verses.map(x => `<span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}</sup>${glossify(x.t)} </span>`).join('')}</div>`
+        ? (!withHead && readPrefs().notes ? notesLayout(verses) : `<div class="rd-text">${verses.map(x => `<span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}${noteOf(x.v) ? '<i class="rd-dot"></i>' : ''}</sup>${glossify(x.t)} </span>`).join('')}</div>`)
         : missingHtml(id)}
     </section>`;
+}
+
+const noteKey = v => `${state.book}|${state.chapter || 1}|${v}`;
+const noteOf = v => (data.vnotes || {})[noteKey(v)] || '';
+
+// Texto à esquerda, margem de anotações à direita (como uma Bíblia de margem larga)
+function notesLayout(verses) {
+  return `<div class="rd-notes">${verses.map(x => {
+    const n = noteOf(x.v);
+    const editing = state.noteEdit === x.v;
+    return `
+      <div class="rd-nrow">
+        <span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}</sup>${glossify(x.t)}</span>
+        <div class="rd-margin ${n ? 'has' : ''}" ${editing ? '' : `data-action="note-edit" data-v="${x.v}"`}>
+          ${editing
+            ? `<textarea id="vnote" data-v="${x.v}" rows="3" placeholder="Sua anotação">${esc(n)}</textarea>
+               <button class="rd-ok" data-action="note-done">Pronto</button>`
+            : n ? esc(n) : '<span class="rd-plus">＋</span>'}
+        </div>
+      </div>`;
+  }).join('')}</div>`;
 }
 
 function verseByVerse(cmp) {
@@ -1588,6 +1631,10 @@ function render() {
   if (state.modal) html += modalView();
   view.innerHTML = html;
   const reading = !state.preach && !state.note && state.tab === 'bible' && state.book !== null && !state.showVersions;
+  if (reading && (!data.lastRead || data.lastRead.b !== state.book || data.lastRead.c !== (state.chapter || 1))) {
+    data.lastRead = { b: state.book, c: state.chapter || 1 };
+    save();
+  }
   document.body.classList.toggle('reading', reading);
   document.body.dataset.read = reading ? readPrefs().theme : '';
   if (state.preach) startTicker();
@@ -1659,8 +1706,36 @@ const actions = {
     state.study = { v };
     render();
   },
-  'read-panel': () => { state.readPanel = !state.readPanel; state.chapPicker = false; render(); },
-  'chap-picker': () => { state.chapPicker = !state.chapPicker; state.readPanel = false; render(); },
+  'notes-toggle': () => { const p = readPrefs(); p.notes = !p.notes; state.noteEdit = null; save(); render(); },
+  'note-edit': el => {
+    state.noteEdit = +el.dataset.v;
+    render();
+    const ta = document.getElementById('vnote');
+    if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+  },
+  'note-done': () => { state.noteEdit = null; render(); },
+  'ver-panel': () => { state.verPanel = !state.verPanel; state.readPanel = false; state.chapPicker = false; render(); },
+  'ver-pick': el => {
+    const id = el.dataset.value;
+    state.compare = [id, ...state.compare.filter(x => x !== id)].slice(0, MAX_COMPARE);
+    if (state.compare.length > 1) state.compare = [id];
+    state.verPanel = false;
+    render();
+  },
+  'pick-testament': el => { state.testament = el.dataset.value; render(); },
+  'pick-book': el => { state.pickBook = +el.dataset.index; render(); },
+  'pick-chapter': el => {
+    stopSpeech();
+    state.book = state.pickBook ?? state.book;
+    state.chapter = +el.dataset.n;
+    state.pickBook = null;
+    state.chapPicker = false;
+    state.study = null;
+    render();
+    window.scrollTo(0, 0);
+  },
+  'read-panel': () => { state.readPanel = !state.readPanel; state.chapPicker = false; state.verPanel = false; render(); },
+  'chap-picker': () => { state.chapPicker = !state.chapPicker; state.pickBook = null; state.readPanel = false; state.verPanel = false; render(); },
   'read-theme': el => { readPrefs().theme = el.dataset.value; save(); render(); },
   'read-size': el => {
     const p = readPrefs();
@@ -1868,11 +1943,21 @@ document.addEventListener('drop', e => {
 
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.id === 'vnote') {
+    data.vnotes = data.vnotes || {};
+    const k = noteKey(+t.dataset.v);
+    if (t.value.trim()) data.vnotes[k] = t.value; else delete data.vnotes[k];
+    save();
+    return;
+  }
   if (t.id === 'note-body') {
     saveNoteFromDom();
   } else if (t.id === 'book-search') {
     state.bookQuery = t.value;
-    document.getElementById('book-grid').innerHTML = bookGridHtml();
+    const pos = t.selectionStart;
+    render();
+    const inp = document.getElementById('book-search');
+    if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
   } else if (t.id === 'msg-search') {
     state.msgQuery = t.value;
     document.getElementById('board').innerHTML = boardHtml();

@@ -186,3 +186,61 @@ body.reading .empty-rail { background: var(--rd-panel); border-color: var(--rd-l
 .st-lex p { margin: 8px 0 0; line-height: 1.55; }
 .st-credit { margin: 18px 2px 0; font-size: 0.62rem; line-height: 1.5; color: var(--rd-soft); opacity: 0.75; }
 body.reading .rd-panel { position: relative; z-index: 7; }
+
+/* ---------- Leitura: barra, seletor, versões e anotações ---------- */
+.rd-tools { display: flex; align-items: center; gap: 4px; }
+.rd-pill {
+  border: 1px solid var(--rd-line); background: transparent; color: var(--rd-ink);
+  padding: 7px 12px; border-radius: 999px; font: 700 0.78rem system-ui, sans-serif; letter-spacing: 0.03em;
+}
+.rd-pill.on, .rd-pill:hover { background: var(--rd-chip); }
+.rd-picker { gap: 12px; }
+.rd-search {
+  width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--rd-line);
+  background: var(--rd-bg); color: var(--rd-ink); font: 16px system-ui, sans-serif;
+}
+.rd-books { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow-y: auto; }
+.rd-books button {
+  border: 0; background: var(--rd-chip); color: var(--rd-ink); padding: 8px 12px; border-radius: 10px;
+  font: 600 0.82rem system-ui, sans-serif;
+}
+.rd-books button.on { background: var(--rd-ink); color: var(--rd-bg); }
+.rd-verlist { display: grid; gap: 6px; }
+.rd-verlist button {
+  display: flex; align-items: baseline; gap: 10px; text-align: left; padding: 11px 14px; border-radius: 12px;
+  border: 1px solid var(--rd-line); background: var(--rd-bg); color: var(--rd-ink); font-family: system-ui, sans-serif;
+}
+.rd-verlist button b { font-size: 0.82rem; min-width: 64px; }
+.rd-verlist button span { font-size: 0.82rem; color: var(--rd-soft); }
+.rd-verlist button.on { border-color: var(--rd-accent); box-shadow: 0 0 0 1px var(--rd-accent) inset; }
+.rd-wide {
+  border: 0; border-radius: 12px; padding: 12px; background: var(--rd-chip); color: var(--rd-ink);
+  font: 700 0.85rem system-ui, sans-serif;
+}
+
+/* Leitura corrida, arejada */
+.rd-text { line-height: 2; letter-spacing: 0.005em; }
+.rd-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--rd-accent); margin-left: 2px; vertical-align: 0.15em; }
+
+/* Margem de anotações */
+.rd-notes { display: grid; }
+.rd-nrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 34%); gap: 18px;
+  padding: 4px 0;
+}
+.rd-nrow .rd-v { line-height: 1.95; }
+.rd-margin {
+  border-left: 1px dashed var(--rd-line); padding: 6px 0 6px 12px; min-height: 2.2em; cursor: text;
+  font: 0.78rem/1.5 system-ui, sans-serif; color: var(--rd-soft); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.rd-margin.has { color: var(--rd-ink); border-left: 2px solid var(--rd-accent); font-style: italic; }
+.rd-plus { opacity: 0.35; font-size: 0.9rem; }
+.rd-margin:hover .rd-plus { opacity: 0.8; }
+.rd-margin textarea {
+  width: 100%; border: 1px solid var(--rd-line); border-radius: 10px; padding: 8px; resize: vertical;
+  background: var(--rd-panel); color: var(--rd-ink); font: 16px/1.4 system-ui, sans-serif;
+}
+.rd-ok { margin-top: 6px; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--rd-ink); color: var(--rd-bg); font: 700 0.75rem system-ui, sans-serif; }
+@media (min-width: 900px) {
+  .rd:has(.rd-notes) { max-width: 980px; }
+}

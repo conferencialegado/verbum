@@ -63,6 +63,17 @@ export class Device extends DurableObject {
       return json({ ok: true, scheduled: items.length, hasSub: !!(await store.get('sub')) });
     }
 
+    if (action === 'notify') {
+      const sub = await store.get('sub');
+      if (!sub) return json({ ok: false, status: 0 });
+      const status = await sendPush(sub, {
+        title: str(payload.title, 120), body: str(payload.body, 300),
+        url: str(payload.url, 300) || './index.html#comunidade', tag: str(payload.tag, 80) || undefined,
+      }, this.env);
+      if (status === 404 || status === 410) await store.delete('sub');
+      return json({ ok: status >= 200 && status < 300, status });
+    }
+
     if (action === 'test') {
       const sub = await store.get('sub');
       if (!sub) return json({ error: 'aparelho sem notificações ativas' }, 404);
@@ -147,12 +158,127 @@ export class Device extends DurableObject {
   }
 }
 
+// ---------- Grupos ----------
+const CODE_RE = /^[a-z0-9]{10}$/;
+const MAX_MSGS = 500;
+
+export class Group extends DurableObject {
+  async fetch(req) {
+    const { action, payload } = await req.json();
+    const st = this.ctx.storage;
+    const device = payload.device;
+    const me = { name: str(payload.name, 40) || 'Sem nome', color: str(payload.color, 16) || '#3b82f6' };
+    let info = await st.get('info');
+
+    if (action === 'create') {
+      if (info) return json({ error: 'grupo já existe' }, 409);
+      info = { name: str(payload.groupName, 60) || 'Grupo', created: Date.now(), owner: device, reading: null };
+      await st.put({ info, members: { [device]: { ...me, joined: Date.now() } }, msgs: [], progress: {} });
+      return json({ ok: true, info });
+    }
+    if (!info) return json({ error: 'grupo não encontrado' }, 404);
+    const members = (await st.get('members')) || {};
+
+    if (action === 'join') {
+      const isNew = !members[device];
+      members[device] = { ...(members[device] || { joined: Date.now() }), ...me };
+      await st.put('members', members);
+      if (isNew) await this.addMsg({ kind: 'system', text: `${me.name} entrou no grupo`, device }, members, false);
+      return json({ ok: true });
+    }
+    if (!members[device]) return json({ error: 'você não está neste grupo' }, 403);
+    if (members[device].name !== me.name || members[device].color !== me.color) {
+      members[device] = { ...members[device], ...me };
+      await st.put('members', members);
+    }
+
+    if (action === 'info') {
+      const msgs = (await st.get('msgs')) || [];
+      const since = Number(payload.since) || 0;
+      return json({
+        ok: true, info,
+        members: Object.entries(members).map(([d, m]) => ({ id: d.slice(0, 8), name: m.name, color: m.color, me: d === device })),
+        progress: (await st.get('progress')) || {},
+        msgs: msgs.filter(m => m.at > since).map(m => ({ ...m, mine: m.device === device, device: undefined })),
+      });
+    }
+    if (action === 'post') {
+      const kind = payload.kind === 'post' ? 'post' : 'chat';
+      const text = str(payload.text, kind === 'post' ? 2000 : 1000).trim();
+      if (!text) return json({ error: 'mensagem vazia' }, 400);
+      await this.addMsg({ kind, text, device, name: me.name, color: me.color, ref: str(payload.ref, 120) }, members, true, info);
+      return json({ ok: true });
+    }
+    if (action === 'reading') {
+      info.reading = payload.series ? {
+        series: str(payload.series, 60), title: str(payload.title, 80), author: str(payload.author, 60),
+        day: Number(payload.day) || 0, by: me.name, at: Date.now(),
+        content: payload.content ? str(payload.content, 60000) : undefined,
+      } : null;
+      await st.put('info', info);
+      if (info.reading) await this.addMsg({ kind: 'system', text: `${me.name} começou a leitura em grupo: ${info.reading.title}`, device }, members, true, info);
+      return json({ ok: true, info });
+    }
+    if (action === 'done') {
+      const progress = (await st.get('progress')) || {};
+      const key = `${str(payload.series, 60)}:${Number(payload.day) || 0}`;
+      progress[key] = Array.from(new Set([...(progress[key] || []), device.slice(0, 8)]));
+      await st.put('progress', progress);
+      return json({ ok: true, progress });
+    }
+    if (action === 'leave') {
+      delete members[device];
+      await st.put('members', members);
+      await this.addMsg({ kind: 'system', text: `${me.name} saiu do grupo`, device }, members, false);
+      return json({ ok: true });
+    }
+    return json({ error: 'ação desconhecida' }, 400);
+  }
+
+  async addMsg(m, members, notify, info) {
+    const st = this.ctx.storage;
+    const msgs = (await st.get('msgs')) || [];
+    const msg = { id: crypto.randomUUID().slice(0, 12), at: Date.now(), ...m };
+    msgs.push(msg);
+    await st.put('msgs', msgs.slice(-MAX_MSGS));
+    if (!notify) return;
+    info = info || (await st.get('info'));
+    const title = msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
+    const body = msg.text.slice(0, 140);
+    const others = Object.keys(members).filter(d => d !== m.device);
+    this.ctx.waitUntil(Promise.all(others.map(d =>
+      this.env.DEVICE.get(this.env.DEVICE.idFromName(d))
+        .fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'notify', payload: { title, body, tag: `grupo-${info.name}` } }) })
+        .catch(() => {}))));
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') {
       return json({ ok: true, app: 'verbum-push', publicKey: env.VAPID_PUBLIC_KEY });
+    }
+    if (req.method === 'POST' && url.pathname.startsWith('/g/')) {
+      let payload;
+      try { payload = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+      const gAction = url.pathname.slice(3);
+      if (!payload || !DEVICE_RE.test(String(payload.device || ''))) return json({ error: 'aparelho inválido' }, 400);
+      let code = String(payload.code || '');
+      if (gAction === 'create') {
+        const abc = 'abcdefghijkmnpqrstuvwxyz23456789';
+        code = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => abc[b % abc.length]).join('');
+      }
+      if (!CODE_RE.test(code)) return json({ error: 'convite inválido' }, 400);
+      if (!['create', 'join', 'info', 'post', 'reading', 'done', 'leave'].includes(gAction)) return json({ error: 'não encontrado' }, 404);
+      const stub = env.GROUP.get(env.GROUP.idFromName(code));
+      const res = await stub.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: gAction, payload }) });
+      if (gAction === 'create' && res.ok) {
+        const out = await res.json();
+        return json({ ...out, code });
+      }
+      return res;
     }
     const action = url.pathname.replace(/^\/+/, '');
     if (req.method !== 'POST' || !['subscribe', 'sync', 'test', 'status', 'unsubscribe'].includes(action)) {
