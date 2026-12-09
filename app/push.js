@@ -168,7 +168,12 @@
     const note = msg ? `<div class="sh-tip" style="margin:0 0 14px">${msg}</div>` : '';
 
     if (!PUSH_URL) {
-      return head + '<div class="sh-tip">O servidor de notificações ainda está sendo configurado. Volte aqui em alguns minutos.</div>';
+      const here = location.href.split('#')[0];
+      const official = cfg.appUrl && !here.startsWith(cfg.appUrl);
+      return head + (official
+        ? `<div class="sh-tip">Esta é a versão de teste do Verbum, que não recebe notificações.
+             As notificações funcionam no Verbum instalado pelo endereço oficial:<br><b>${esc(cfg.appUrl)}</b></div>`
+        : '<div class="sh-tip">O servidor de notificações ainda está sendo configurado. Volte aqui em alguns minutos.</div>');
     }
     if (isIOS && !standalone()) {
       return head + `
