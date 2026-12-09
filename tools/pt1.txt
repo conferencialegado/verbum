@@ -1,0 +1,406 @@
+G3588|o, a; este; aquele que|artigo definido; também usado como pronome
+H0853|(marca do objeto)|partícula que indica o objeto direto; não se traduz
+G2532|e; também; até|conjunção que liga palavras e frases
+H3068G|SENHOR (Javé)|o nome próprio de Deus revelado a Moisés: "Aquele que é"; nas Bíblias em português costuma aparecer como SENHOR
+H5921A|sobre; acima de|sobre, em cima de; por causa de; contra; a favor de
+G0846|ele, ela; ele mesmo|pronome; também "o mesmo", "ele próprio"
+H0413|para; em direção a|para, até, rumo a; junto de
+H3605|todo; tudo|todo, inteiro; cada um; qualquer
+H0559|dizer|dizer, falar, responder; pensar consigo
+H3808|não|negação comum
+H0834A|que; o qual|pronome relativo: que, o qual, aquilo que
+H3588A|pois; porque; que|porque, quando, que; mas; certamente
+H1961|ser; acontecer|ser, tornar-se, acontecer, existir
+H1121A|filho|filho, menino; criança
+G4771|tu, você|pronome da segunda pessoa
+G1722|em; entre|em, dentro de, entre; por meio de
+G1161|e; mas; então|conjunção de continuação ou leve contraste
+H4428G|rei|rei, monarca
+H3478|Israel|nome dado a Jacó ("aquele que luta com Deus"); depois, o povo e a nação de Israel
+H0430G|Deus (Elohim)|plural de majestade: "Deus"; também usado para deuses ou juízes
+G1510|ser; estar|ser, estar, existir
+H0776G|terra; país|terra, país, território; o mundo
+G3165|me; mim|pronome da primeira pessoa
+H0935G|vir; entrar|vir, entrar, chegar, ir
+H3117G|dia|dia; tempo, época; quando
+H1931|ele, ela|pronome da terceira pessoa; esse, aquele
+G1519|para; para dentro de|em direção a, para dentro; com o fim de
+H5971A|povo|povo, nação; gente, parentes
+H6213A|fazer|fazer, realizar, executar, praticar
+G3756|não|negação objetiva
+H1121G|filho; descendente|descendentes, povo, tribo ("filhos de Israel")
+H9033|o, lhe (a ele)|sufixo pronominal
+G3739|que; o qual|pronome relativo
+G3778|este; esse|pronome demonstrativo: este, ele
+H6440G|diante de; face|diante de, na presença de, à frente
+G2316|Deus|Deus; também deus, divindade
+H5414G|dar|dar, entregar, enviar, produzir
+G3004G|dizer|dizer, falar, chamar
+H5704|até|até, enquanto, até que
+G3956|todo; cada|todo, cada um, tudo
+H0001G|pai|pai; antepassado; Deus como Pai do seu povo; chefe de família
+H7200G|ver|ver, olhar, perceber, considerar; mostrar
+H4480A|de; desde|de, a partir de, desde; mais do que
+H2088|este|este, esta, isto; aqui
+H9038|os, lhes (a eles)|sufixo pronominal
+H5892B|cidade|cidade, vila (lugar guardado, vigiado)
+H3427|habitar; sentar|habitar, morar, permanecer; sentar-se
+G3361|não|negação subjetiva (desejo, ordem, possibilidade)
+H1732|Davi|rei de Israel da tribo de Judá; nome que significa "amado"
+H1696G|falar|falar, declarar, ordenar, prometer
+H0376G|homem|homem, varão; marido
+G1063|pois; porque|conjunção explicativa
+H5973A|com|com, junto de; contra
+H0259|um|um (número); cada; certo
+H8085G|ouvir|ouvir, escutar, obedecer
+H3045|conhecer; saber|conhecer, saber, perceber; conhecer por experiência e relacionamento íntimo
+H1980G|ir; andar|ir, andar, caminhar, partir
+G2036|dizer|dizer, falar (forma do passado)
+G2424G|Jesus|forma grega de Josué (Yeshua): "o SENHOR salva"
+H0854|com|com, junto a
+H9030|me (a mim)|sufixo pronominal
+G1537|de; para fora de|de, de dentro de; procedente de
+H1004B|casa|casa, morada; família; templo
+G1909|sobre; em; contra|sobre, em cima de; diante de; contra
+H1697G|palavra|palavra, discurso, mandamento; assunto
+H8141|ano|ano
+H0589|eu|pronome, geralmente enfático
+H8034|nome|nome; reputação, fama; o Nome (de Deus)
+G1473|eu; nós|pronome da primeira pessoa
+H2009|eis; vejam|eis que, olhe
+H4191|morrer|morrer; matar, executar
+H8033G|lá; ali|lá, ali, para lá
+H0398|comer|comer, devorar, consumir
+H3063G|Judá|filho de Jacó, a tribo e depois o reino do sul; nome que significa "louvado"
+G3754G|que; porque|conjunção: que, porque
+H5650|servo|servo, escravo, súdito; servo de Deus
+H0369|nada; não há|nada, não existe, sem
+H3947G|tomar|tomar, pegar, receber, levar, adquirir
+H8147|dois|dois, ambos
+H1571|também|também, até, além disso
+H4872|Moisés|líder de Israel no Êxodo, da tribo de Levi; nome ligado a "tirado (das águas)"
+H4100|que?; como?|pronome interrogativo
+H3548|sacerdote|sacerdote, ministro do culto
+H0428|estes|estes, estas
+H0859A|tu (masc.)|pronome
+H6213H|fazer|fazer, fabricar, preparar algo
+H3651C|assim|assim, portanto, deste modo
+H9031|te (a ti)|sufixo pronominal
+H3027G|mão|mão, braço; poder, força
+H0408|não|negação de desejo ou proibição: não (faças)
+G4314|para; junto a|para, em direção a; junto de, com
+H0310A|depois; atrás|depois, atrás, após
+H0518A|se|se (condição); ou; ainda que
+G2192|ter|ter, possuir; estar
+G1223|por meio de; por causa de|através de; por causa de
+G1096|tornar-se; acontecer|vir a ser, acontecer, nascer, tornar-se
+G2443|para que|para que, a fim de que
+H7971G|enviar|enviar, mandar embora, deixar ir, estender
+H1004M|casa; família|família, casa (descendência)
+G0575|de; desde|de, a partir de, longe de
+G2962G|Senhor|senhor, dono; título de Deus e de Jesus
+H3389|Jerusalém|cidade principal de Israel, sede do templo
+G0235|mas|mas, porém, pelo contrário
+G2064|vir; ir|vir, chegar, ir
+H4714G|Egito|país ao sul de Israel, onde o povo foi escravo
+H7725G|voltar|voltar, retornar; arrepender-se, converter-se
+H3318G|sair|sair, ir para fora, escapar
+H5927G|subir|subir, ascender; oferecer (holocausto)
+H2063|esta; isto|demonstrativo feminino
+H3820A|coração|coração: o interior da pessoa, mente, vontade, entendimento
+H9036|vos (a vós)|sufixo pronominal
+H3967|cem|cem, centena
+H3027H|mão; poder|poder, domínio, autoridade
+H3541|assim|assim, deste modo; aqui
+H4325G|água|água, águas
+H0582|homem; ser humano|homem mortal, pessoa, humanidade (em sua fragilidade)
+G5547|Cristo|"Ungido": tradução grega de Messias
+G5101|quem?; que?|pronome interrogativo
+G4160G|fazer|fazer, realizar, produzir, praticar
+H0935P|trazer|trazer, levar para dentro
+G0444|ser humano|ser humano, homem, pessoa
+H1471A|nação|nação, povo; muitas vezes os povos não israelitas
+H1992|eles|pronome masculino plural
+H0376I|alguém; cada um|alguém, cada um, qualquer
+H1323G|filha|filha, moça
+G3767|portanto; então|portanto, pois, então
+H0120G|homem; humanidade|ser humano, humanidade; também o nome Adão
+G5100|alguém; algum|pronome indefinido
+G5613|como; quando|como, assim como; quando
+H0834D|conforme|conforme, assim como
+H5221|ferir|ferir, golpear, matar
+H5674A|passar|passar, atravessar, ultrapassar; transgredir
+H1419A|grande|grande, importante
+H3205|gerar; dar à luz|gerar, dar à luz, nascer
+H0505G|mil|mil; milhar (divisão de tribo)
+H6680|ordenar|ordenar, mandar, encarregar
+H5750|ainda|ainda, de novo, mais
+H9034|a, lhe (a ela)|sufixo pronominal
+G2596|segundo; contra|segundo, conforme; contra; por
+G3326|com; depois de|com (genitivo); depois de (acusativo)
+H5869A|olho|olho; visão, aparência
+G3754H|porque|porque, pois
+H4672|achar|achar, encontrar, alcançar
+H5975G|estar de pé|ficar de pé, permanecer, parar, firmar-se
+H2022G|monte|monte, montanha, região montanhosa
+H0802H|esposa|esposa, mulher casada
+H0136|Senhor (Adonai)|título "meu Senhor", lido no lugar do nome de Deus
+H6258|agora|agora
+H7969|três|três
+G0191|ouvir|ouvir, escutar, entender, obedecer
+H4310|quem?|quem?, de quem?; quem dera
+H7227A|muitos|muito, muitos, grande
+H8064|céu|céu, céus; o firmamento; morada de Deus
+H8269|príncipe; chefe|príncipe, chefe, líder, comandante
+G3962|pai|pai; Deus como Pai
+H8432|meio|meio, centro, no meio de
+H6944G|santidade|santidade, separação para Deus; coisa sagrada
+G1325|dar|dar, conceder, entregar
+H2719|espada|espada, faca
+H6440H|rosto; face|rosto, face; presença
+H4994|por favor|partícula de pedido: por favor, rogo
+H4725|lugar|lugar, local
+H4196|altar|altar
+H1004Q|templo|templo, casa de Deus
+H7586G|Saul|primeiro rei de Israel, da tribo de Benjamim; nome que significa "pedido"
+H5414H|pôr; colocar|pôr, colocar, estabelecer
+H7651|sete|sete; número de plenitude
+H3701G|prata; dinheiro|prata, dinheiro
+H2091|ouro|ouro
+G2250|dia|dia
+H5769G|eterno; para sempre|eternidade, tempo duradouro, para sempre
+G1487G|se|se (condição)
+H2896A|bom|bom, agradável, bonito
+G5207|filho|filho; descendente; "Filho de Deus", "Filho do Homem"
+H0996G|entre|entre, no meio de
+H3381|descer|descer, ir para baixo
+G4151G|espírito; Espírito|vento, sopro, espírito; o Espírito Santo
+H0784|fogo|fogo, chama
+G4183|muito|muito, muitos, grande
+H1129|edificar|construir, edificar, reconstruir
+H6965B|levantar-se|levantar-se, erguer-se
+H5002|oráculo; declaração|"assim diz": declaração solene do SENHOR
+H5046|contar; anunciar|declarar, anunciar, contar
+H7121G|chamar; clamar|chamar, clamar, invocar, proclamar, ler em voz alta
+H0251G|irmão|irmão; parente; compatriota
+H1818|sangue|sangue; vida derramada
+H0595|eu|pronome enfático
+G2228|ou|ou; do que
+G1520|um|um; um só
+H3290|Jacó|patriarca, filho de Isaque; chamado depois de Israel
+H8179G|porta (da cidade)|porta, portão; lugar de julgamento
+H4427A|reinar|reinar, ser rei
+H0175|Arão|irmão de Moisés, primeiro sumo sacerdote
+G0080|irmão|irmão; irmão na fé
+G1492H|saber; ver|saber, conhecer; ver, perceber
+H1768|que|partícula relativa (aramaico)
+H2568|cinco|cinco
+G1437|se|se (condição possível)
+H6240|dez (-teen)|usado em números de 11 a 19
+H6963A|voz|voz, som, ruído; trovão
+H9032|te (a ti, fem.)|sufixo pronominal
+H0113|senhor|senhor, dono, amo
+G3056|palavra|palavra, mensagem, razão; o Verbo (Jo 1)
+H0168G|tenda|tenda; tabernáculo
+G4012|acerca de|sobre, a respeito de; ao redor de
+H1288|abençoar|abençoar, bendizer; ajoelhar-se
+H1980I|andar|andar, caminhar; viver (conduta)
+H1870G|caminho; conduta|modo de viver, conduta
+G1438|si mesmo|pronome reflexivo
+H6310G|boca|boca; palavra, ordem
+H3627|utensílio|objeto, vaso, utensílio, arma
+H0802G|mulher|mulher; esposa
+H3220G|mar|mar
+H0176A|ou|ou
+H4421|guerra|batalha, guerra
+H0702|quatro|quatro
+H2005|eis|eis, vejam
+H6030B|responder|responder, testemunhar
+H6242|vinte|vinte
+H5030|profeta|profeta: porta-voz de Deus
+H3069|SENHOR Deus|nome de Deus na expressão "Senhor DEUS"
+H4940|família; clã|clã, família, parentela
+H3966|muito|muito, extremamente; força
+G2980|falar|falar, dizer
+H7704G|campo|campo, terra
+H6256|tempo|tempo, época, ocasião
+H1697I|coisa; assunto|coisa, assunto, acontecimento
+H8010|Salomão|rei de Israel, filho de Davi; nome ligado a "paz" (shalom)
+H3881|levita|da tribo de Levi; servidores do templo
+H5930A|holocausto|oferta inteiramente queimada no altar
+H6430G|filisteu|povo da costa, inimigo de Israel
+H5439G|ao redor|em volta, ao redor
+H6635B|dos Exércitos|título de Deus: "SENHOR dos Exércitos"
+H1285|aliança|aliança, pacto, acordo solene
+H7218A|cabeça|cabeça; topo; chefe
+H0859D|vós (masc.)|pronome
+H0341|inimigo|inimigo, adversário
+G6063|saber|saber, conhecer
+H2421|viver|viver, ter vida; reviver
+G3772|céu|céu; morada de Deus
+H5307G|cair|cair, ser derrubado
+H7760A|pôr; fazer|pôr, colocar, estabelecer, tornar
+H9035|nos (a nós)|sufixo pronominal
+H4616|por causa de; para que|por causa de; a fim de que
+H6629G|rebanho|rebanho de ovelhas e cabras
+H1320|carne|carne; corpo; ser humano
+H4057B|deserto|deserto, região desabitada
+G3101|discípulo|discípulo, aprendiz, seguidor
+H7563|ímpio|ímpio, perverso, culpado
+H3318H|tirar; fazer sair|tirar, fazer sair, libertar
+H0894|Babilônia|grande cidade e império da Mesopotâmia
+G2983|receber; tomar|receber, tomar, pegar
+H0068G|pedra|pedra
+H2320G|mês|mês; lua nova
+H3824|coração|coração, mente, interior
+H4390|encher|encher, estar cheio, cumprir
+H0520A|côvado|medida de comprimento (antebraço), cerca de 45 cm
+H5315G|alma|alma, vida, pessoa, ser vivo; desejo
+G1565|aquele|demonstrativo
+G3173|grande|grande
+H7272|pé|pé; passo
+H2617A|bondade; misericórdia (hesed)|amor leal, bondade fiel, misericórdia da aliança
+G4100|crer|crer, confiar, ter fé
+H2416A|vivo|vivo, vivente
+H8478G|debaixo|debaixo de, sob
+H7760H|pôr|pôr, colocar
+H5288|jovem; moço|rapaz, jovem; servo
+G4102G|fé|fé, confiança; fidelidade
+H2398|pecar|pecar, errar o alvo, falhar
+G3762|ninguém; nada|ninguém, nenhum, nada
+H3915|noite|noite
+H2142|lembrar|lembrar-se, recordar
+G0611|responder|responder
+G3686|nome|nome; pessoa, autoridade
+H7235A|multiplicar|multiplicar-se, aumentar
+H0639G|ira|ira (literalmente "narinas")
+H1245|buscar|buscar, procurar, desejar
+H3789|escrever|escrever, registrar
+H7121H|chamar (nome)|chamar pelo nome, nomear
+H5159|herança|herança, possessão
+H3899H|pão|pão; alimento
+H3117L|hoje|hoje, agora
+G1097|conhecer|conhecer, saber, compreender, experimentar
+H0517|mãe|mãe
+H5375H|levantar|levantar, erguer, carregar, levar
+H8451|lei; instrução (Torá)|instrução, ensino, lei de Deus
+G1831|sair|sair, partir
+H8354|beber|beber
+H7307G|espírito; vento|vento, fôlego, espírito; o Espírito de Deus
+H8337|seis|seis
+H4941G|juízo|julgamento, sentença, decisão justa
+H0899B|vestimenta|roupa, veste
+H4264|acampamento|acampamento, exército
+H1242|manhã|manhã
+H5186|estender|estender, inclinar, desviar
+H5337|livrar|livrar, salvar, resgatar
+G2309|querer|querer, desejar
+H5869H|vista|olhos, visão
+G3779|assim|assim, deste modo
+H3130G|José|filho de Jacó, vendido ao Egito
+G1410|poder|poder, ser capaz
+H5315H|vida|vida (alma como vida)
+H6662|justo|justo, reto
+H3467|salvar|salvar, livrar, socorrer
+G2400|eis|eis, olhe
+H3372G|temer|temer, ter medo; reverenciar
+H0410G|Deus (El)|Deus, o Poderoso
+H3091G|Josué|sucessor de Moisés; "o SENHOR salva"
+G5037|e; tanto|partícula de ligação
+G1125|escrever|escrever; "está escrito"
+H8199|julgar|julgar, governar, fazer justiça
+H8104G|guardar|guardar, obedecer, observar
+H0727|arca|arca da aliança; baú
+H2388G|fortalecer|fortalecer, ser forte, encorajar; endurecer
+H0622|reunir|reunir, juntar, recolher
+H3519|glória|glória, honra, peso; esplendor
+H0127G|terra; solo|solo, chão, terra cultivável
+H7130G|no meio de|no meio, dentro, entre
+H0157G|amar|amar
+G3551|lei|lei; a Lei de Moisés
+H8478H|em lugar de|em vez de, no lugar de
+H5800A|abandonar|deixar, abandonar
+H3201|poder|poder, conseguir, prevalecer
+G1525|entrar|entrar
+H8081|azeite|azeite, óleo; unção
+H0929|animal|animal, gado
+G3844|de; junto a|de junto de; ao lado de
+H7311A|exaltar|ser alto, exaltar, levantar
+H3423H|possuir; conquistar|tomar posse, conquistar, expulsar
+H7453|próximo|próximo, amigo, companheiro
+G2889|mundo|mundo; ordem criada; a humanidade
+H0776H|terra|terra, chão
+H4639G|obra|obra, ação, trabalho
+H7650|jurar|jurar
+H0006|perecer|perecer, perder-se, destruir
+H4294H|tribo|tribo; vara, cajado
+H1241|gado|gado, bois
+G2531|assim como|como, conforme
+H3383|Jordão|rio de Israel
+H5771G|iniquidade|iniquidade, culpa, castigo
+H4687|mandamento|mandamento
+H7451H|mau|mau, mal
+H4430|rei|rei (aramaico)
+G5495|mão|mão
+H1121L|com idade de|"filho de X anos" = com X anos
+H7218H|chefe|chefe, líder
+G5259G|por; sob|por (agente); debaixo de
+H2233H|descendência|semente, descendência
+H4503G|oferta|oferta, oferta de cereais, tributo
+H6235|dez|dez
+G3303|por um lado|partícula de contraste
+G3793|multidão|multidão
+G2147|achar|achar, encontrar
+G0032G|anjo|anjo, mensageiro
+G2041|obra|obra, ação, trabalho
+H0085|Abraão|patriarca de Israel; "pai de multidões"
+H6965I|estabelecer|confirmar, cumprir, firmar
+G0266|pecado|pecado, erro, falha moral
+H7970|trinta|trinta
+H0669G|Efraim|filho de José; tribo
+H7812|prostrar-se; adorar|curvar-se, prostrar-se, adorar
+H0977|escolher|escolher, eleger
+H7592|pedir|pedir, perguntar
+H3898A|lutar|lutar, guerrear
+G1093G|terra|terra, mundo
+H0995|entender|entender, discernir
+H7462B|apascentar|apascentar, pastorear
+H2403B|pecado; oferta pelo pecado|pecado; sacrifício pelo pecado
+H7126H|trazer; oferecer|apresentar, oferecer
+H4399|trabalho|trabalho, ofício
+H2026|matar|matar
+H1755|geração|geração, era
+H4124G|Moabe|povo descendente de Ló
+G1391|glória|glória, honra, esplendor
+H0312|outro|outro
+H4941H|justiça|justiça, direito
+G0040G|santo|santo, separado para Deus; os santos
+G4172|cidade|cidade
+H6607|entrada|porta, entrada
+H2351|fora|fora, rua
+H1875|buscar|buscar, consultar, inquirir
+H7965G|paz (shalom)|paz, bem-estar, integridade
+G0932|reino|reino, reinado
+G1484|nações; gentios|nação, povo; os gentios
+H2572|cinquenta|cinquenta
+G0302|(partícula)|indica possibilidade
+H2077|sacrifício|sacrifício
+H2930A|contaminar|tornar-se impuro
+G0435G|homem|homem, marido
+H8104H|guardar|vigiar, proteger
+H0389|certamente|certamente; somente
+G5119|então|então
+G2588|coração|coração: o centro da pessoa
+H1368|valente|herói, poderoso, valente
+H5127|fugir|fugir
+G0243|outro|outro
+G3972G|Paulo|apóstolo
+H1144G|Benjamim|filho de Jacó; tribo
+H6666|justiça|justiça, retidão
+H7451C|mal; desgraça|mal, calamidade
+H5647H|servir|servir, cultuar
+G5228|por; acima de|em favor de; acima de
+H8145|segundo|segundo
+H0352A|carneiro|carneiro
+H5869I|aparência|aparência
+H1870L|viagem|caminho, viagem

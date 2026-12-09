@@ -635,6 +635,7 @@ function readerView() {
           <div class="rd-legend">
             ${cmp.map((id, i) => `<span><i style="background:${READ_MARKS[i]}"></i>${esc(shortName(id))}</span>`).join('')}
           </div>
+          <div class="rd-tip">Toque em um versículo para estudar o hebraico e o grego</div>
         </header>
 
         ${mode === 'verse' ? verseByVerse(cmp)
@@ -649,8 +650,86 @@ function readerView() {
           ${cmp.filter(id => CREDITS[id]).map(id => `<p>${esc(CREDITS[id])}</p>`).join('')}
         </footer>
       </article>
+      ${state.study ? studySheet(cmp) : ''}
     </div>
   `;
+}
+
+const MINOR = new Set(['artigo', 'conjunção', 'preposição', 'partícula', 'pronome', 'negação', 'interjeição']);
+
+function studySheet(cmp) {
+  const st = state.study;
+  const [name] = BOOKS[state.book];
+  const ch = state.chapter || 1;
+  const hebrew = state.book < 39;
+  const words = Study.verse(state.book, ch, st.v);
+  const id = cmp.find(x => { const vs = versesOf(x, state.book, ch); return vs && vs.some(y => y.v === st.v); });
+  const text = id ? (versesOf(id, state.book, ch).find(y => y.v === st.v) || {}).t : '';
+
+  let body;
+  if (!words) {
+    body = Study.failed(state.book)
+      ? '<div class="st-empty">Não consegui carregar o estudo. Confira a internet. <button class="st-retry" data-action="study-retry">Tentar de novo</button></div>'
+      : '<div class="st-empty">Carregando o original…</div>';
+  } else if (!words.length) {
+    body = '<div class="st-empty">Sem dados do original para este versículo.</div>';
+  } else {
+    const open = st.w;
+    body = `
+      <div class="st-words" dir="${hebrew ? 'rtl' : 'ltr'}">
+        ${words.map((w, i) => {
+          const minor = MINOR.has(w.e.m);
+          const full = w.e.pt || w.e.en || '';
+          const gl = minor ? full.split(';')[0] : full;
+          return `
+            <button class="st-w ${minor ? 'minor' : ''} ${open === i ? 'open' : ''}" data-action="study-word" data-i="${i}" dir="ltr">
+              <span class="st-orig" lang="${hebrew ? 'he' : 'el'}" dir="${hebrew ? 'rtl' : 'ltr'}">${esc(w.o.replace(/[,.;·:]$/, ''))}</span>
+              <span class="st-tr">${esc(w.tr)}</span>
+              <span class="st-gl ${w.e.pt ? '' : 'en'}">${esc(gl)}</span>
+            </button>`;
+        }).join('')}
+      </div>
+      ${open !== undefined && words[open] ? studyDetail(words[open], hebrew) : '<p class="st-hint">Toque numa palavra para ver o significado completo.</p>'}`;
+  }
+
+  return `
+    <div class="st-bg" data-action="study-close"></div>
+    <section class="st-sheet" role="dialog" aria-label="Estudo do versículo">
+      <div class="st-head">
+        <div>
+          <div class="st-ref">${esc(name)} ${ch}:${st.v}</div>
+          <div class="st-sub">${hebrew ? 'Hebraico' : 'Grego'} · palavra por palavra</div>
+        </div>
+        <div class="st-nav">
+          <button data-action="study-step" data-dir="-1" aria-label="Versículo anterior">‹</button>
+          <button data-action="study-step" data-dir="1" aria-label="Próximo versículo">›</button>
+          <button data-action="study-close" aria-label="Fechar">✕</button>
+        </div>
+      </div>
+      ${text ? `<p class="st-verse">${esc(text)}</p>` : ''}
+      ${body}
+      <p class="st-credit">Hebraico e grego: STEPBible.org (Tyndale House, Cambridge), licença CC BY 4.0. Significados em português: tradução do Verbum; definições em inglês: léxicos breves do STEPBible.</p>
+    </section>`;
+}
+
+function studyDetail(w, hebrew) {
+  const e = w.e;
+  const strong = w.key.replace(/^([HG])0*(\d+)[A-Z]?$/, '$1$2');
+  return `
+    <div class="st-detail">
+      <div class="st-lemma">
+        <span lang="${hebrew ? 'he' : 'el'}" dir="${hebrew ? 'rtl' : 'ltr'}">${esc(e.w || w.o)}</span>
+        <span class="st-lt">${esc(e.t || '')}</span>
+      </div>
+      <div class="st-meta">
+        <span>Strong ${strong}</span>
+        ${e.m ? `<span>${esc(e.m)}</span>` : ''}
+        ${e.n ? `<span>${e.n.toLocaleString('pt-BR')} ${e.n === 1 ? 'vez' : 'vezes'} na Bíblia</span>` : ''}
+      </div>
+      ${e.pt ? `<div class="st-mean">${esc(e.pt)}</div>` : `<div class="st-mean">${esc(e.en || '')} <span class="st-tag">inglês</span></div>`}
+      ${e.nt ? `<p class="st-note">${esc(e.nt)}</p>` : ''}
+      ${e.d ? `<details class="st-lex"><summary>Definição do léxico (inglês)</summary><p>${esc(e.d)}</p></details>` : ''}
+    </div>`;
 }
 
 // Mensagem quando a versão ainda não tem o capítulo na memória
@@ -674,7 +753,7 @@ function readerColumn(id, i, withHead) {
     <section class="rd-col">
       ${withHead ? `<div class="rd-colhead"><i style="background:${READ_MARKS[i]}"></i>${esc(shortName(id))}</div>` : ''}
       ${verses && verses.length
-        ? `<div class="rd-text">${verses.map(x => `<span class="rd-v"><sup>${x.v}</sup>${glossify(x.t)} </span>`).join('')}</div>`
+        ? `<div class="rd-text">${verses.map(x => `<span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}</sup>${glossify(x.t)} </span>`).join('')}</div>`
         : missingHtml(id)}
     </section>`;
 }
@@ -688,7 +767,7 @@ function verseByVerse(cmp) {
   let rows = '';
   for (let n = 1; n <= max; n++) {
     rows += `
-      <div class="rd-vv">
+      <div class="rd-vv ${state.study && state.study.v === n ? 'sel' : ''}" data-action="study" data-v="${n}">
         <sup class="rd-n">${n}</sup>
         ${cmp.map((id, i) => maps[i].has(n)
           ? `<p class="rd-line m${i}">${glossify(maps[i].get(n))}</p>`
@@ -1530,8 +1609,8 @@ const actions = {
   move: el => moveCard(el.dataset.id, +el.dataset.dir),
   testament: el => { state.testament = el.dataset.value; state.book = null; render(); },
   book: el => { state.book = +el.dataset.index; state.chapter = 1; render(); },
-  'back-books': () => { stopSpeech(); state.book = null; state.chapter = null; render(); },
-  chapter: el => { stopSpeech(); state.chapter = +el.dataset.n; state.chapPicker = false; render(); window.scrollTo(0, 0); },
+  'back-books': () => { stopSpeech(); state.book = null; state.chapter = null; state.study = null; render(); },
+  chapter: el => { stopSpeech(); state.chapter = +el.dataset.n; state.chapPicker = false; state.study = null; render(); window.scrollTo(0, 0); },
   'version-read': el => {
     const id = el.dataset.value;
     const v = versionOf(id);
@@ -1560,6 +1639,26 @@ const actions = {
   'versions-open': () => { state.showVersions = true; state.book = null; stopSpeech(); render(); window.scrollTo(0, 0); },
   'versions-close': () => { state.showVersions = false; render(); },
   'cmp-mode': el => { state.cmpMode = el.dataset.value; render(); },
+  study: el => {
+    const v = +el.dataset.v;
+    state.study = state.study && state.study.v === v ? null : { v };
+    state.readPanel = false;
+    state.chapPicker = false;
+    render();
+  },
+  'study-word': el => {
+    const i = +el.dataset.i;
+    state.study.w = state.study.w === i ? undefined : i;
+    render();
+  },
+  'study-close': () => { state.study = null; render(); },
+  'study-retry': () => { Study.retry(state.book); render(); },
+  'study-step': el => {
+    const max = (versesOf(compareList()[0], state.book, state.chapter || 1) || []).length || 1;
+    const v = Math.max(1, Math.min(max, state.study.v + (+el.dataset.dir)));
+    state.study = { v };
+    render();
+  },
   'read-panel': () => { state.readPanel = !state.readPanel; state.chapPicker = false; render(); },
   'chap-picker': () => { state.chapPicker = !state.chapPicker; state.readPanel = false; render(); },
   'read-theme': el => { readPrefs().theme = el.dataset.value; save(); render(); },
@@ -1578,6 +1677,7 @@ const actions = {
     if (c > BOOKS[b][1] && b < BOOKS.length - 1) { b += 1; c = 1; }
     state.book = b;
     state.chapter = Math.max(1, Math.min(c, BOOKS[b][1]));
+    state.study = null;
     render();
     window.scrollTo(0, 0);
   },
@@ -1813,6 +1913,13 @@ document.addEventListener('change', e => {
 data = load();
 bible = loadBible();
 render();
+Study.onReady(() => {
+  if (state.study && state.tab === 'bible') {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+});
 BibleStore.onChange(() => {
   if (state.tab === 'bible' || state.tab === 'home') {
     const y = window.scrollY;

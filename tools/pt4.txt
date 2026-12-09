@@ -1,0 +1,600 @@
+H1065|choro
+H8573|oferta movida
+H1406|telhado
+H5126|Num
+H6213J|fazer
+H1926|esplendor
+H0543|amém
+H1819|ser semelhante
+H7562|maldade
+H3213|lamentar; uivar
+H7493|tremer
+H1322|vergonha
+H3639|vergonha; ultraje
+H6032|responder (aramaico)
+H0054|Abiatar
+H0274H|Acazias
+G1451|perto
+G1322|ensino; doutrina
+G5343|fugir
+G3928|passar
+G2243|Elias
+G2396|eis!
+G1249|servo; diácono
+G4624|fazer tropeçar; escandalizar
+G0721|cordeiro
+H6509|frutificar
+H3801|túnica
+H6224|décimo
+H8071|manto
+H2266|unir-se
+H3332G|derramar
+H4513|reter
+H3836|branco
+H6260|bode
+H8478I|em seu lugar
+H0974|provar; examinar
+H4296|cama
+H1259|granizo
+H5518A|panela
+H7725M|responder
+H3259|marcar encontro
+H8104I|observar
+H1314|especiaria
+H5079|impureza
+H2154|perversidade; plano
+H8074H|espantar-se
+H2764A|coisa consagrada (herem)
+H2689|trombeta
+H7151|cidade
+H4148G|disciplina; correção
+H7760K|considerar
+H3341|incendiar
+H8227B|Safã
+H7227B|chefe
+H3316H|Jefté
+G3408|salário; recompensa
+G0921G|Barnabé
+G3874|encorajamento; consolo
+G2378|sacrifício
+G3162|espada
+G3957|Páscoa
+G5426|pensar; cogitar
+G4218|outrora
+G1108|conhecimento
+G2478|forte
+G1060|casar
+G2008|repreender
+H8345|sexto
+H8392|arca
+H7399|bens
+H4487|contar
+H7939|salário
+H8003|completo; íntegro
+H2820|reter
+H5414N|pagar
+H8181|cabelo
+H2498|passar; renovar
+H5074|vaguear
+H6413|sobrevivente
+H7185|endurecer
+H1310|cozinhar
+H3887|zombar
+H5771H|culpa
+H3411|lado
+H7130H|entranhas
+H8066|oitavo
+H7848|acácia
+H8193I|borda
+H4598|manto
+H5956|esconder
+H4604|infidelidade
+H7110A|ira
+H3612G|Calebe
+H8300|sobrevivente
+H8251|abominação
+H4853B|oráculo
+H6346|governador
+H5648|fazer (aramaico)
+H1201|Baasa
+H6539|Pérsia
+H2942|decreto
+H3052|dar (aramaico)
+H5665|Abede-Nego
+H3077H|Joiada
+G4395|profetizar
+G2364|filha
+G4341|chamar a si
+G2480|ter força
+G2233|considerar; liderar
+G0091|causar dano
+G5561|região
+G2968|aldeia
+G5055|terminar; cumprir|"está consumado"
+G2513|limpo; puro
+G0037|santificar
+G2917|julgamento
+G3528|vencer
+G4716|cruz
+G4145|rico
+G0228|verdadeiro
+G4159|de onde
+H0639H|nariz; rosto
+H2790A|arar; tramar
+H8549H|íntegro; irrepreensível
+H2204|envelhecer
+H2492B|sonhar
+H3394|lua
+H8518|pendurar
+H5674C|fazer passar
+H2449|ser sábio
+H4170|laço; armadilha
+H0117|poderoso; nobre
+H2320H|lua nova
+H3104|jubileu; chifre
+H7723H|em vão
+H3727|propiciatório|tampa da arca, lugar da expiação
+H5423|arrancar
+H4546|estrada
+H7854|Satanás; adversário
+H4161|saída; nascente
+H5360|vingança
+H2713|sondar
+H7797|regozijar-se
+H5035B|harpa
+H8052|notícia
+H0197J|pórtico
+H4436H|rainha
+H0550G|Amnom
+G1632|derramar
+G0941|carregar; suportar
+G2390|curar
+G2264H|Herodes
+G5503|viúva
+G5384|amigo
+G1746|vestir; revestir-se
+G1564|dali
+G5095|Timóteo
+G1859|festa
+G4214|quanto?
+G1176|dez
+G2673|anular; tornar inútil
+G1893|visto que
+G1656|misericórdia
+G3466|mistério|verdade antes oculta, agora revelada
+H6504|separar
+H6924B|oriente
+H7358|ventre; útero
+H6510|novilha
+H2803J|pensar
+H5414M|clamar
+H7760L|designar
+H5787|cego
+H5375P|fazer voto
+H4046|praga
+H6942H|dedicar
+H1697L|causa; questão
+H5404|águia
+H7723G|falsidade
+H6887D|afligir
+H6438H|esquina; pedra angular
+H2905|fileira
+H4541A|metal fundido
+H5071|oferta voluntária
+H2856|selar
+H0183|desejar
+H5307I|sortear
+H8179H|cidade
+H6923|antecipar-se; ir ao encontro
+H6403|escapar
+H5833|socorro
+H7605|restante
+H0191|insensato
+H3021|cansar-se
+H3176H|esperar
+H0996H|entre
+H6685|jejum
+H1952|bens
+H6966I|estabelecer (aramaico)
+H3390|Jerusalém (aramaico)
+H6870|Zeruia
+H0223A|Urias
+G3137G|Maria
+G1065|de fato
+G3660|jurar
+G2753|mandar
+G3670|confessar
+G4920|compreender
+G4757|soldado
+G0227|verdadeiro
+G1672|grego; gentio
+G4202|imoralidade sexual
+G0079|irmã
+G4152|espiritual
+G0601|revelar
+G2240|chegar
+G3076|entristecer
+G3768|ainda não
+H5774A|voar
+H1823|semelhança
+H1004O|dentro
+H1396|prevalecer
+H2340|heveu
+H4775|rebelar-se
+H6227|fumaça
+H0644|assar
+H5227|em frente
+H7337|alargar
+H5656G|serviço
+H1290|joelho
+H2963|despedaçar
+H6524A|florescer
+H7270|espiar
+H5699|carroça
+H5375I|perdoar (tirar o pecado)
+H7860|oficial
+H5414Q|quem dera!
+H6601B|seduzir
+H4888A|unção
+H2833|peitoral
+H6532|véu
+H4539|cortina
+H3489|estaca
+H6597|de repente
+H3569G|etíope
+H0957|despojo
+H5006|desprezar
+H0769|Arnom
+H8025|desembainhar
+H3474|endireitar
+H5945B|Altíssimo
+H2672|talhar
+H4692|cerco
+H6342|temer
+H8659H|Társis
+H5592B|soleira
+H6341A|armadilha
+H1897|meditar; murmurar|meditar (Sl 1.2)
+H7701|violência; ruína
+H8467|súplica
+H2435|exterior
+H9005|para; a
+H0606|homem (aramaico)
+H0895|Babilônia (aramaico)
+H3157H|Jezreel
+H0200|insensatez
+H0052|Abisai
+H5028|Nebate
+G3507|nuvem
+G3022|branco
+G3757|onde
+G0093|injustiça
+G0125|Egito
+G2384H|Jacó
+G1398|servir como escravo
+G0308|olhar para cima; recobrar a vista
+G3918|estar presente
+G1752|por causa de
+G3129|aprender
+G5368|amar|amor de amizade, afeição (phileō)
+G1186|árvore
+H5397|fôlego
+H0639I|rosto
+H5110|vaguear; lamentar
+H1777|julgar
+H1478|expirar
+H7837|aurora
+H0040G|Abimeleque
+H0060|luto
+H3318I|estender-se
+H8032|anteontem
+H4941J|costume
+H7200H|examinar
+H2347|ter dó
+H5794|forte
+H2100G|manar
+H0697|gafanhoto
+H5488G|mar Vermelho
+H2146|memorial
+H0410K|deus
+H5975I|levantar-se
+H5688|corda
+H3233G|direito
+H3518|apagar
+H8446|espiar
+H0188|ai!
+H1935|majestade
+H6160G|Arabá
+H2483|enfermidade
+H1697J|promessa
+H5949|ação
+H0343|calamidade
+H4410|reinado
+H3923|Laquis
+H1319|anunciar boas-novas
+H1984H|gloriar-se
+H4519H|Manassés
+H4350|base
+H3805|capitel
+H8433B|repreensão
+H4406|palavra (aramaico)
+H6490|preceito
+H7326|ser pobre
+H0138G|Adonias
+H1141G|Benaia
+G4130|encher
+G0337|matar
+G1107|dar a conhecer
+G3816|menino; servo
+G3501|novo
+G4990|Salvador
+G3341|arrependimento
+G4337|acautelar-se
+G0863I|permitir
+G2641|deixar
+G1992|epístola; carta
+G0189|ouvir; notícia
+G2723|acusar
+G3563|mente
+G2749|estar posto; jazer
+G3952|vinda|presença, chegada (parousía)
+G0792|estrela
+H3568A|Cuxe (Etiópia)
+H5771I|castigo
+H4599|fonte
+H2637|faltar
+H0935I|em direção a
+H8193H|palavras
+H0127I|terra
+H6522|ferezeu
+H8165A|Seir
+H6810|pequeno
+H8537|integridade
+H2344|areia
+H8142|sono
+H8543|ontem
+H2664|investigar
+H2513A|porção
+H5258A|derramar
+H1215|lucro injusto
+H1548|raspar
+H6672A|meio-dia
+H4522|trabalho forçado
+H5065|oprimir
+H2143|memória
+H4744|convocação
+H6887B|amarrar
+H5514G|Sinai
+H8478J|por causa de
+H7810|suborno
+H8486|sul
+H3547|exercer o sacerdócio
+H0906|linho
+H5137A|aspergir
+H6223|rico
+H3595|pia
+H7941|bebida forte
+H2502A|livrar
+H4805H|rebeldia
+H3323|azeite
+H5081H|nobre
+H8444|limite
+H4334|planície
+H3925H|aprender
+H6456|ídolo
+H5818G|Uzias
+H1832|lágrimas
+H5850|coroa
+H3276|aproveitar
+H1263J|Baruque
+H1436B|Gedalias
+H3458H|Ismael
+H1840G|Daniel
+H1722|ouro (aramaico)
+H2371|Hazael
+H1162G|Boaz
+G2300|contemplar
+G2836|ventre
+G5483|perdoar; conceder
+G5505|mil
+G0837|crescer
+G0321|levar; subir
+G2967|impedir
+G4632|vaso; utensílio
+G3403|lembrar
+G4016|vestir
+G1360|porque
+G3109|Macedônia
+G5048|aperfeiçoar
+G1127|vigiar
+G2872|trabalhar duro
+G0571|incrédulo
+G1504|imagem
+G1658|livre
+G1588|eleito
+G2379|altar
+G3983|ter fome
+G0290|vinha
+G2226|ser vivente
+G4008|outro lado
+H7287A|dominar
+H5347|fêmea
+H8248G|regar
+H6924G|leste
+H4138|parentela
+H8462|início
+H5275|sandália
+H6297|cadáver
+H3863|oxalá
+H8172|apoiar-se
+H3584|negar; enganar
+H8259|olhar de cima
+H0665|cinza
+H2658|cavar
+H8254|pesar
+H7136A|acontecer
+H4962|homens
+H4929|prisão
+H3651A|certo
+H6148|dar garantia
+H2964|presa
+H2859A|sogro
+H1639|diminuir
+H5619|apedrejar
+H4591|diminuir
+H7070G|cana
+H4289|incensário
+H7568|rede
+H1969|him (medida)
+H7281|momento
+H6581|espalhar-se
+H5766A|injustiça
+H6035|humilde; pobre
+H5674D|transgredir
+H5747|Ogue
+H2342I|contorcer-se de dor
+H5713B|testemunho
+H1438|cortar
+H8581|abominar
+H3996|entrada
+H8047G|desolação
+H2195|indignação
+H8342|júbilo
+H6974|despertar
+H8668G|vitória; salvação
+H6138|Ecrom
+H2518H|Hilquias
+H0352B|pilar
+H2493|sonho (aramaico)
+H6903H|por causa de
+H1932|ele (aramaico)
+H5974|com (aramaico)
+H1124|construir (aramaico)
+H1339|Bate-Seba
+H5375W|carregar (armas)
+H5037|Nabal
+H0378|Isbosete
+H0348|Jezabel
+H5022|Nabote
+G1586|escolher
+G5616|como; cerca de
+G2455H|Judas
+G4892|sinédrio; conselho
+G3371|nunca mais
+G1189|suplicar
+G4453|vender
+G3985H|provar; tentar
+G2525|constituir
+G4762|virar-se
+G2268|Isaías
+G0473|em lugar de
+G0050|ignorar
+G4127|ferida; praga
+G5506|comandante
+G2716|produzir; realizar
+G1381|examinar; provar
+G4149|riqueza
+G3900|transgressão
+G2518|dormir
+H0120H|o homem (Adão)
+H2530A|cobiçar
+H5828|ajudador|ajuda adequada (Gn 2.18); usado também para Deus
+H7896H|colocar
+H7231|multiplicar
+H3709H|planta do pé
+H7926|ombro
+H5804|Gaza
+H6818|clamor
+H3617|destruição
+H2486|longe disso!
+H5503|negociar
+H7921A|perder os filhos
+H7666|comprar cereal
+H8551|agarrar
+H5475|conselho íntimo
+H4496H|descanso
+H7699A|seio
+H0385|Itamar
+H5413|derramar (aramaico)
+H6541|casco
+H2552|aquecer
+H4549|derreter
+H2094B|advertir
+H1300B|relâmpago
+H7806|torcer (linho torcido)
+H3828|incenso puro
+H7686|errar; desviar-se
+H3318N|regular
+H3318O|proferir
+H2502B|armar-se
+H8056|alegre
+H5428|arrancar
+H3708A|aflição
+H0857|vir
+H7834|nuvem
+H7817|curvar-se
+H6684|jejuar
+H7768|clamar por socorro
+H4039|rolo
+H8133|mudar (aramaico)
+H1400|homem (aramaico)
+H7800|Susã
+H2216|Zorobabel
+H5633A|príncipe
+H5281|Noemi
+H0397|Aquis
+H6214G|Asael
+H3077G|Joiada
+H1881|lei; decreto
+G5062|quarenta
+G2385G|Tiago
+G0908|batismo
+G2186|aproximar-se
+G5318|manifesto
+G5118|tão grande
+G5219|obedecer
+G3000|servir; cultuar
+G4633|tenda
+G1543|centurião
+G3522|jejuar
+G3421|lembrar
+G4680|sábio
+G0936|reinar
+G1754|operar
+G1319|ensino
+G2106|agradar-se
+G2325|colher
+G5057|publicano
+H8414|sem forma|vazio, caos (Gn 1.2)
+H3462|dormir
+H6491|abrir (os olhos)
+H8378|desejo
+H8673|noventa
+H7019|verão
+H2436G|seio; colo
+H3458G|Ismael
+H2860|genro
+H6279|suplicar
+H7936B|contratar
+H4503H|presente
+H5945A|alto
+H2706H|porção
+H7934|vizinho
+H6879|ser leproso
+H7950|neve
+H4185|remover
+H5034B|murchar
+H8403|modelo
+H2803G|projetar
+H0457|ídolo (inútil)
+H4120|pressa
+H5251H|estandarte
+H6947|Cades-Barneia
+H4733|refúgio
+H8219|Sefelá
+H5984H|amonita
+H7682|ser exaltado
+H1779|juízo
+H3895H|queixada
+H7080|adivinhar
+H4268|refúgio

@@ -37,3 +37,11 @@ Todas são de domínio público ou Creative Commons, convertidas dos arquivos US
 [open-bibles](https://github.com/seven1m/open-bibles) (eBible.org) com `tools/usfx2json.py`; a KJV vem de
 [bible_databases](https://github.com/scrollmapper/bible_databases). Os créditos de cada versão aparecem no app.
 Versões com direitos autorais (ARC, ARA, NVI, NVT, NAA…) não são distribuídas; o usuário pode importar o próprio texto.
+
+## Bíblia de estudo
+
+`app/study/` tem o texto original palavra por palavra (hebraico no AT, grego no NT) com números de Strong,
+gerado de [STEPBible-Data](https://github.com/STEPBible/STEPBible-Data) (Tyndale House, Cambridge, CC BY 4.0)
+por `tools/step_parse.py` e `tools/step_build.py`. Os significados em português (`tools/pt*.txt`, formato
+`CHAVE|significado|explicação`) foram escritos para o Verbum e cobrem as ~2.400 palavras mais frequentes;
+as demais mostram o significado em inglês. Para revisar ou acrescentar, edite os `pt*.txt` e rode os dois scripts.
