@@ -29,3 +29,11 @@ Segredos necessários no repositório (*Settings → Secrets and variables → A
 - `VAPID_PRIVATE_KEY` — chave privada das notificações (a pública está em `worker/wrangler.toml` e `app/config.js`)
 
 Sem os segredos, o app é publicado normalmente, só sem notificações.
+
+## Versões da Bíblia
+
+As Bíblias ficam em `app/bible/*.json` e são baixadas pelo app sob demanda (guardadas no IndexedDB do aparelho).
+Todas são de domínio público ou Creative Commons, convertidas dos arquivos USFX do projeto
+[open-bibles](https://github.com/seven1m/open-bibles) (eBible.org) com `tools/usfx2json.py`; a KJV vem de
+[bible_databases](https://github.com/scrollmapper/bible_databases). Os créditos de cada versão aparecem no app.
+Versões com direitos autorais (ARC, ARA, NVI, NVT, NAA…) não são distribuídas; o usuário pode importar o próprio texto.

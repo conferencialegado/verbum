@@ -1,7 +1,7 @@
-const CACHE = 'verbum-v8';
+const CACHE = 'verbum-v9';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css',
-  'config.js', 'content.js', 'app.js', 'share.js', 'push.js', 'manifest.json',
+  'config.js', 'content.js', 'bible.js', 'app.js', 'share.js', 'push.js', 'manifest.json',
   'icon-180.png', 'icon-192.png', 'icon-512.png',
 ];
 
@@ -21,7 +21,10 @@ self.addEventListener('activate', e => {
 // Rede primeiro (para receber atualizações), cache quando estiver offline
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // As Bíblias baixadas ficam no IndexedDB do app: não duplica no cache
+  if (url.pathname.includes('/bible/')) return;
   e.respondWith(
     fetch(req)
       .then(res => {

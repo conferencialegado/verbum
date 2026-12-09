@@ -25,15 +25,42 @@ const BOOKS = [
   ['2 João', 1, 'NT'], ['3 João', 1, 'NT'], ['Judas', 1, 'NT'], ['Apocalipse', 22, 'NT'],
 ];
 
-// Versões da Bíblia disponíveis para escolha. O texto é importado pelo usuário.
+// Versões da Bíblia.
+// dl: versões livres (domínio público ou Creative Commons) que o app baixa e guarda no aparelho.
+// imp: versões com direitos autorais; o usuário importa o próprio texto.
 const VERSIONS = [
-  { id: 'ARC', name: 'Almeida Revista e Corrigida', color: '#1d4ed8' },
-  { id: 'ACF', name: 'Almeida Corrigida Fiel', color: '#7c2d12' },
-  { id: 'ARA', name: 'Almeida Revista e Atualizada', color: '#0f766e' },
-  { id: 'AA', name: 'Almeida Atualizada', color: '#b45309' },
-  { id: 'NVI', name: 'Nova Versão Internacional', color: '#6d28d9' },
-  { id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', color: '#be185d' },
+  { id: 'ARC1911', name: 'Almeida Revista e Corrigida (1911)', lang: 'Português', color: '#1d4ed8', dl: true, size: 4019507 },
+  { id: 'ONBV', name: 'Nova Bíblia Viva', lang: 'Português', color: '#be185d', dl: true, size: 4499729 },
+  { id: 'BLIVRE', name: 'Bíblia Livre', lang: 'Português', color: '#7c2d12', dl: true, size: 3951501 },
+  { id: 'BPM', name: 'Bíblia Portuguesa Mundial', lang: 'Português', color: '#0f766e', dl: true, size: 4145462 },
+  { id: 'BDL', name: 'Bíblia Desbloqueada Literal', lang: 'Português', color: '#b45309', dl: true, size: 4144164 },
+  { id: 'BLT', name: 'Bíblia Livre Para Todos', lang: 'Português · só Novo Testamento', color: '#6d28d9', dl: true, size: 1096575, nt: true },
+  { id: 'TFTP', name: 'Tradução para Tradutores', lang: 'Português · só Novo Testamento', color: '#0e7490', dl: true, size: 1754450, nt: true },
+  { id: 'KJV', name: 'King James Version', lang: 'Inglês', color: '#334155', dl: true, size: 4215611 },
+  { id: 'WEB', name: 'World English Bible', lang: 'Inglês', color: '#475569', dl: true, size: 4093040 },
+  { id: 'RV1909', name: 'Reina-Valera 1909', lang: 'Espanhol', color: '#9f1239', dl: true, size: 4003768 },
+  { id: 'ARC', name: 'Almeida Revista e Corrigida', color: '#1e3a8a', imp: true },
+  { id: 'ACF', name: 'Almeida Corrigida Fiel', color: '#7f1d1d', imp: true },
+  { id: 'ARA', name: 'Almeida Revista e Atualizada', color: '#115e59', imp: true },
+  { id: 'AA', name: 'Almeida Atualizada', color: '#b45309', imp: true },
+  { id: 'NAA', name: 'Nova Almeida Atualizada', color: '#92400e', imp: true },
+  { id: 'NVI', name: 'Nova Versão Internacional', color: '#5b21b6', imp: true },
+  { id: 'NVT', name: 'Nova Versão Transformadora', color: '#9d174d', imp: true },
+  { id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', color: '#831843', imp: true },
 ];
+const CREDITS = {
+  ARC1911: 'Almeida Revista e Corrigida, edição de Lisboa, 1911. Domínio público.',
+  ONBV: 'Biblica® Open Nova Bíblia Viva™, Copyright © 2007, 2010 by Biblica, Inc. Licença CC BY-SA 4.0. “Biblica” é marca registrada da Biblica, Inc. Original gratuito em biblica.com e open.bible.',
+  BLIVRE: 'Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, fevereiro de 2018. Licença CC BY 3.0 Brasil.',
+  BPM: 'Bíblia Portuguesa Mundial. Domínio público.',
+  BDL: 'Bíblia Desbloqueada Literal, conforme publicada em eBible.org. Licença CC BY-SA 4.0.',
+  BLT: 'Bíblia Livre Para Todos, © 2022 Free Bible Ministry, Inc. Licença CC BY-SA 4.0.',
+  TFTP: 'A Bíblia Sagrada, Tradução para Tradutores, conforme publicada em eBible.org. Licença CC BY-SA 4.0.',
+  KJV: 'King James Version (1769). Domínio público.',
+  WEB: 'World English Bible. Domínio público.',
+  RV1909: 'Reina-Valera 1909. Domínio público.',
+};
+const MAX_COMPARE = 3;
 
 // Planos de leitura: um livro dividido em dias
 const PLANS = [
@@ -62,8 +89,10 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) d = JSON.parse(raw);
   } catch (e) { /* sem acesso ao armazenamento: usa dados em memória */ }
-  if (!d) d = { messages: [], folders: ['Devocional', 'Estudo Bíblico', 'Pregação'], events: [], library: ['ARC'] };
-  d.library = d.library || ['ARC'];
+  if (!d) d = { messages: [], folders: ['Devocional', 'Estudo Bíblico', 'Pregação'], events: [], library: ['ARC1911'] };
+  d.library = d.library || ['ARC1911'];
+  // Atualização: quem já usava o app ganha a Almeida 1911 na biblioteca
+  if (!d.bibleV2) { if (!d.library.includes('ARC1911')) d.library.unshift('ARC1911'); d.bibleV2 = true; }
   d.events = d.events || [];
   d.notices = d.notices || [];
   d.notified = d.notified || {};
@@ -91,7 +120,7 @@ let bible;
 const today = new Date();
 const state = {
   tab: 'home', testament: 'all', bookQuery: '', book: null, chapter: null,
-  compare: ['ARC'], msgQuery: '', folderFilter: 'all', outTab: 'board',
+  compare: ['ARC1911'], cmpMode: null, msgQuery: '', folderFilter: 'all', outTab: 'board',
   note: null, noteView: 'doc', noteSec: null, showProps: false,
   preach: null, modal: null, comTab: 'plans', planOpen: null,
   cal: { y: today.getFullYear(), m: today.getMonth() },
@@ -128,7 +157,27 @@ const statusOf = m => m.status || 'idea';
 const columnOf = id => COLUMNS.find(c => c.id === id) || COLUMNS[0];
 const countBy = status => data.messages.filter(m => statusOf(m) === status).length;
 const versionOf = id => VERSIONS.find(v => v.id === id);
-const hasText = id => !!(bible[id] && Object.keys(bible[id]).length);
+const hasText = id => {
+  const v = VERSIONS.find(x => x.id === id);
+  if (v && v.dl) return window.BibleStore ? BibleStore.has(id) : false;
+  return !!(bible[id] && Object.keys(bible[id]).length);
+};
+const fmtMB = bytes => `${(bytes / 1048576 * 0.31).toFixed(1).replace('.', ',')} MB`; // tamanho real do download (compactado)
+
+// Versículos de um capítulo em qualquer versão: [{v, t}] ou null
+function versesOf(id, bookIdx, ch) {
+  const v = versionOf(id);
+  if (v && v.dl) {
+    const arr = BibleStore.chapter(id, bookIdx, ch);
+    if (!arr) {
+      if (BibleStore.has(id) && !BibleStore.isLoaded(id) && !BibleStore.isLoading(id)) BibleStore.load(id);
+      return null;
+    }
+    return arr.map((t, i) => ({ v: i + 1, t })).filter(x => x.t);
+  }
+  const key = `${BOOKS[bookIdx][0]}|${ch}`;
+  return (bible[id] && bible[id][key]) || null;
+}
 const typeOf = id => EVENT_TYPES.find(t => t.id === id) || { id: 'outro', label: 'Outro', color: '#94a3b8' };
 
 // Remove acentos e deixa minúsculo, para comparar palavras
@@ -321,7 +370,7 @@ function homeView() {
     ${rail('Suas pastas', '', data.folders.map(folderThumb), 'Crie uma pasta em Esboços.')}
 
     <div class="rail-title">Versões da Bíblia <span class="muted">escolha e compare</span></div>
-    <div class="rail">${VERSIONS.map(versionPoster).join('')}</div>
+    <div class="rail">${VERSIONS.filter(v => data.library.includes(v.id) || v.dl).slice(0, 8).map(versionPoster).join('')}</div>
 
     ${rail('Próximos compromissos', '', upcoming.map(eventThumb), 'Nenhum compromisso próximo.')}
 
@@ -367,19 +416,21 @@ function eventThumb(e) {
 }
 
 function versionPoster(v) {
-  const inLib = data.library.includes(v.id);
+  const has = hasText(v.id);
+  const pct = v.dl && BibleStore.progress(v.id);
+  const badge = v.dl
+    ? (has ? '<span class="badge ok">✓ No aparelho</span>'
+      : pct !== undefined ? `<span class="badge">${Math.round(pct * 100)}%</span>` : '<span class="badge">Baixar</span>')
+    : (has ? '<span class="badge ok">Importada</span>' : '<span class="badge">Importar</span>');
   return `
     <div class="poster" style="--c:${v.color}" data-action="version-read" data-value="${v.id}" role="button">
       <div class="row spread" style="align-items:flex-start">
-        <span class="poster-abbr">${v.id}</span>
-        ${hasText(v.id) ? '<span class="badge ok">Texto</span>' : '<span class="badge">Sem texto</span>'}
+        <span class="poster-abbr" style="font-size:${v.id.length > 4 ? '1.5rem' : '2.3rem'}">${v.id}</span>
+        ${badge}
       </div>
       <div>
-        <div class="poster-name">${v.name}</div>
-        <div class="poster-actions" style="margin-top:10px">
-          <button class="mini-pill" data-action="lib-toggle" data-value="${v.id}">${inLib ? '✓ Na biblioteca' : '+ Biblioteca'}</button>
-          <button class="mini-pill" data-action="import-open" data-value="${v.id}">Importar</button>
-        </div>
+        <div class="poster-name">${esc(v.name)}</div>
+        ${v.lang ? `<div class="poster-name" style="opacity:.7;margin-top:2px">${esc(v.lang)}</div>` : ''}
       </div>
     </div>`;
 }
@@ -387,14 +438,16 @@ function versionPoster(v) {
 // ---------- Bíblia ----------
 function bibleView() {
   if (state.book !== null) return readerView();
+  if (state.showVersions) return versionsView();
+  const mine = VERSIONS.filter(v => data.library.includes(v.id));
   return `
     <div class="page-head">
       <h1>Bíblia</h1>
-      <span class="muted small">${data.library.length} ${data.library.length === 1 ? 'versão' : 'versões'} na biblioteca</span>
+      <button class="btn sm accent" data-action="versions-open">＋ Versões</button>
     </div>
 
-    <div class="rail-title">Suas versões <span class="muted">toque para ler</span></div>
-    <div class="rail">${VERSIONS.map(versionPoster).join('')}</div>
+    <div class="rail-title">Sua biblioteca <span class="muted">toque para ler</span></div>
+    <div class="rail">${mine.length ? mine.map(versionPoster).join('') : '<p class="muted">Toque em “＋ Versões” para baixar uma Bíblia.</p>'}</div>
 
     <div class="rail-title">Livros</div>
     <div class="chips">
@@ -404,6 +457,56 @@ function bibleView() {
     </div>
     <input class="input" id="book-search" placeholder="Buscar livro..." value="${esc(state.bookQuery)}">
     <div id="book-grid" class="book-grid">${bookGridHtml()}</div>
+  `;
+}
+
+function versionRow(v) {
+  const has = hasText(v.id);
+  const inLib = data.library.includes(v.id);
+  let action;
+  if (v.dl) {
+    const pct = BibleStore.progress(v.id);
+    action = pct !== undefined
+      ? `<div class="dl-bar"><span style="width:${Math.round(pct * 100)}%"></span></div><span class="muted small">Baixando… ${Math.round(pct * 100)}%</span>`
+      : has
+        ? `<button class="btn sm ghost" data-action="version-read" data-value="${v.id}">Ler</button>
+           <button class="btn sm ghost" data-action="version-remove" data-value="${v.id}">Remover</button>`
+        : `<button class="btn sm accent" data-action="version-download" data-value="${v.id}">Baixar · ${fmtMB(v.size)}</button>`;
+  } else {
+    action = `<button class="btn sm ${has ? 'ghost' : ''}" data-action="import-open" data-value="${v.id}">${has ? 'Reimportar' : 'Importar texto'}</button>
+      ${has ? `<button class="mini-pill" data-action="lib-toggle" data-value="${v.id}">${inLib ? '✓ Na biblioteca' : '+ Biblioteca'}</button>` : ''}`;
+  }
+  const err = v.dl && BibleStore.error(v.id);
+  return `
+    <div class="card ver-row" style="--c:${v.color}">
+      <div class="ver-abbr">${v.id}</div>
+      <div style="flex:1;min-width:0">
+        <strong>${esc(v.name)}</strong>
+        ${v.lang ? `<div class="muted small">${esc(v.lang)}</div>` : ''}
+        ${CREDITS[v.id] ? `<div class="muted small ver-credit">${esc(CREDITS[v.id])}</div>` : ''}
+        ${err ? `<div class="small" style="color:#fca5a5">${esc(err)}</div>` : ''}
+        <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center">${action}</div>
+      </div>
+    </div>`;
+}
+
+function versionsView() {
+  const free = VERSIONS.filter(v => v.dl);
+  const imp = VERSIONS.filter(v => v.imp);
+  return `
+    <div class="page-head">
+      <button class="btn ghost" data-action="versions-close">← Bíblia</button>
+    </div>
+    <h1 style="margin-top:14px">Versões da Bíblia</h1>
+    <p class="muted small">Baixe uma vez e leia sem internet. Cada versão fica guardada no seu aparelho.</p>
+
+    <div class="rail-title">Para baixar <span class="muted">gratuitas e livres</span></div>
+    ${free.map(versionRow).join('')}
+
+    <div class="rail-title">Com direitos autorais</div>
+    <p class="muted small">ARC, ARA, NVI, NVT, NAA e outras são protegidas por direitos autorais das editoras e não podem ser distribuídas pelo app.
+      Se você tem o texto em arquivo, pode importá-lo para uso pessoal.</p>
+    ${imp.map(versionRow).join('')}
   `;
 }
 
@@ -426,28 +529,33 @@ function currentKey() {
   return `${name}|${state.chapter || 1}`;
 }
 
+function compareList() {
+  const lib = data.library.filter(id => versionOf(id));
+  let cmp = state.compare.filter(id => lib.includes(id)).slice(0, MAX_COMPARE);
+  if (!cmp.length && lib.length) cmp = [lib[0]];
+  return cmp;
+}
+
 // Texto do capítulo na primeira versão em comparação, para leitura em voz alta
 function chapterParts() {
-  const lib = data.library;
-  const cmp = state.compare.filter(id => lib.includes(id));
-  const id = cmp[0] || lib[0];
-  const verses = id && bible[id] && bible[id][currentKey()];
+  const id = compareList()[0];
+  const verses = id && versesOf(id, state.book, state.chapter || 1);
   return verses ? verses.map(x => x.t) : [];
 }
 
 function readerView() {
   const [name, chapters] = BOOKS[state.book];
   const ch = state.chapter || 1;
-  const lib = data.library;
-  let cmp = state.compare.filter(id => lib.includes(id)).slice(0, 2);
-  if (!cmp.length && lib.length) cmp = [lib[0]];
-  const key = currentKey();
+  const lib = data.library.filter(id => versionOf(id));
+  const cmp = compareList();
   const hasMusic = !!music;
+  const narrow = window.innerWidth < 760;
+  const mode = cmp.length > 1 ? (state.cmpMode || (narrow ? 'verse' : 'side')) : 'side';
 
   return `
     <div class="page-head">
       <button class="btn ghost" data-action="back-books">← Livros</button>
-      <span class="muted small">${lib.length ? 'Compare até 2 versões' : ''}</span>
+      <button class="btn sm ghost" data-action="versions-open">＋ Versões</button>
     </div>
     <h1 style="margin-top:14px">${esc(name)} <span class="muted" style="font-weight:600">${ch}</span></h1>
 
@@ -464,33 +572,80 @@ function readerView() {
         `<button class="chap ${n === ch ? 'active' : ''}" data-action="chapter" data-n="${n}">${n}</button>`).join('')}
     </div>
 
+    <div class="muted small" style="margin:6px 0 8px">Comparar versões <span style="opacity:.7">(até ${MAX_COMPARE})</span></div>
     <div class="chips">
       ${lib.length
         ? lib.map(id => `<button class="chip ${cmp.includes(id) ? 'active' : ''}" data-action="compare-toggle" data-value="${id}">${id}</button>`).join('')
-        : '<span class="muted">Adicione uma versão à biblioteca para começar.</span>'}
+        : '<span class="muted">Baixe uma versão para começar.</span>'}
     </div>
+    ${cmp.length > 1 ? `
+      <div class="seg" style="margin:10px 0 4px">
+        <button class="${mode === 'verse' ? 'on' : ''}" data-action="cmp-mode" data-value="verse">Verso a verso</button>
+        <button class="${mode === 'side' ? 'on' : ''}" data-action="cmp-mode" data-value="side">Lado a lado</button>
+      </div>` : ''}
 
-    <div class="reader" style="--cols:${Math.max(cmp.length, 1)}">
-      ${cmp.map(id => readerColumn(id, key)).join('')}
+    ${mode === 'verse' ? verseByVerse(cmp) : `
+      <div class="reader" style="--cols:${Math.max(cmp.length, 1)}">
+        ${cmp.map(id => readerColumn(id)).join('')}
+      </div>`}
+
+    <div class="row spread" style="margin-top:16px">
+      <button class="btn ghost" data-action="chapter-step" data-dir="-1" ${state.book === 0 && ch === 1 ? 'disabled' : ''}>← Anterior</button>
+      <button class="btn ghost" data-action="chapter-step" data-dir="1" ${state.book === BOOKS.length - 1 && ch === chapters ? 'disabled' : ''}>Próximo →</button>
     </div>
     <p class="muted small hint">Toque nas palavras sublinhadas para ver o sentido original.</p>
+    ${cmp.filter(id => CREDITS[id]).map(id => `<p class="muted small ver-credit">${id}: ${esc(CREDITS[id])}</p>`).join('')}
   `;
 }
 
-function readerColumn(id, key) {
+// Mensagem quando a versão ainda não tem o capítulo na memória
+function missingHtml(id) {
   const v = versionOf(id);
-  const verses = bible[id] && bible[id][key];
+  if (v && v.dl) {
+    const pct = BibleStore.progress(id);
+    if (pct !== undefined) return `<div class="empty-rail">Baixando ${id}… ${Math.round(pct * 100)}%<div class="dl-bar" style="margin-top:10px"><span style="width:${Math.round(pct * 100)}%"></span></div></div>`;
+    if (BibleStore.has(id)) return `<div class="empty-rail">${BibleStore.isLoading(id) || !BibleStore.isLoaded(id) ? `Abrindo ${id}…` : `${id} não tem este capítulo${v.nt ? ' (só Novo Testamento)' : ''}.`}</div>`;
+    return `<div class="empty-rail">${id} ainda não está no aparelho.
+      <div style="margin-top:12px"><button class="btn sm accent" data-action="version-download" data-value="${id}">Baixar · ${fmtMB(v.size)}</button></div></div>`;
+  }
+  return `<div class="empty-rail">Sem texto importado para ${id} neste capítulo.
+    <div style="margin-top:12px"><button class="btn sm" data-action="import-open" data-value="${id}">Importar texto</button></div></div>`;
+}
+
+function readerColumn(id) {
+  const v = versionOf(id);
+  const verses = versesOf(id, state.book, state.chapter || 1);
   return `
     <section class="reader-col">
       <div class="reader-col-head">
-        <div><strong>${id}</strong> <span class="muted small">${v ? v.name : ''}</span></div>
+        <div><strong>${id}</strong> <span class="muted small">${v ? esc(v.name) : ''}</span></div>
       </div>
-      ${verses
+      ${verses && verses.length
         ? verses.map(x => `<p class="verse"><sup>${x.v}</sup>${glossify(x.t)}</p>`).join('')
-        : `<div class="empty-rail">Sem texto importado para ${id} neste capítulo.
-             <div style="margin-top:12px"><button class="btn sm" data-action="import-open" data-value="${id}">Importar texto</button></div>
-           </div>`}
+        : missingHtml(id)}
     </section>`;
+}
+
+function verseByVerse(cmp) {
+  const lists = cmp.map(id => versesOf(id, state.book, state.chapter || 1));
+  const maps = lists.map(l => new Map((l || []).map(x => [x.v, x.t])));
+  const max = Math.max(0, ...lists.map(l => (l && l.length ? l[l.length - 1].v : 0)));
+  const missing = cmp.map((id, i) => (!lists[i] || !lists[i].length ? `<div style="margin-bottom:10px">${missingHtml(id)}</div>` : '')).join('');
+  if (!max) return missing;
+  const colors = cmp.map(id => (versionOf(id) || {}).color || '#64748b');
+  let rows = '';
+  for (let n = 1; n <= max; n++) {
+    rows += `
+      <div class="vv">
+        <div class="vv-n">${n}</div>
+        <div class="vv-lines">
+          ${cmp.map((id, i) => maps[i].has(n)
+            ? `<p class="vv-line"><span class="vv-tag" style="--c:${colors[i]}">${id}</span>${glossify(maps[i].get(n))}</p>`
+            : '').join('')}
+        </div>
+      </div>`;
+  }
+  return missing + `<div class="vv-wrap">${rows}</div>`;
 }
 
 // ---------- Modais: importação e glossário ----------
@@ -1326,9 +1481,43 @@ const actions = {
   chapter: el => { stopSpeech(); state.chapter = +el.dataset.n; render(); },
   'version-read': el => {
     const id = el.dataset.value;
+    const v = versionOf(id);
+    if (v && v.dl && !BibleStore.has(id)) { actions['version-download'](el); return; }
+    if (v && v.imp && !hasText(id)) { actions['import-open'](el); return; }
     if (!data.library.includes(id)) { data.library.push(id); save(); }
     state.compare = [id];
-    openBook(0);
+    state.showVersions = false;
+    if (state.book === null || state.tab !== 'bible') openBook(state.book ?? 0); else render();
+  },
+  'version-download': el => {
+    const id = el.dataset.value;
+    const v = versionOf(id);
+    if (!data.library.includes(id)) { data.library.push(id); save(); }
+    BibleStore.download(id, v && v.size);
+    render();
+  },
+  'version-remove': el => {
+    const id = el.dataset.value;
+    BibleStore.remove(id);
+    data.library = data.library.filter(x => x !== id);
+    state.compare = state.compare.filter(x => x !== id);
+    save();
+    render();
+  },
+  'versions-open': () => { state.showVersions = true; state.book = null; stopSpeech(); render(); window.scrollTo(0, 0); },
+  'versions-close': () => { state.showVersions = false; render(); },
+  'cmp-mode': el => { state.cmpMode = el.dataset.value; render(); },
+  'chapter-step': el => {
+    stopSpeech();
+    const dir = +el.dataset.dir;
+    let b = state.book;
+    let c = (state.chapter || 1) + dir;
+    if (c < 1 && b > 0) { b -= 1; c = BOOKS[b][1]; }
+    if (c > BOOKS[b][1] && b < BOOKS.length - 1) { b += 1; c = 1; }
+    state.book = b;
+    state.chapter = Math.max(1, Math.min(c, BOOKS[b][1]));
+    render();
+    window.scrollTo(0, 0);
   },
   'lib-toggle': el => {
     const id = el.dataset.value;
@@ -1345,7 +1534,7 @@ const actions = {
     const id = el.dataset.value;
     let cmp = state.compare.filter(x => data.library.includes(x));
     if (cmp.includes(id)) cmp = cmp.filter(x => x !== id);
-    else cmp = [...cmp.slice(-1), id].slice(-2);
+    else cmp = [...cmp, id].slice(-MAX_COMPARE);
     state.compare = cmp.length ? cmp : [id];
     render();
   },
@@ -1562,6 +1751,19 @@ document.addEventListener('change', e => {
 data = load();
 bible = loadBible();
 render();
+BibleStore.onChange(() => {
+  if (state.tab === 'bible' || state.tab === 'home') {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  }
+});
+// A Almeida 1911 já vem na biblioteca: baixa sozinha na primeira vez
+BibleStore.ready.then(() => {
+  if (data.library.includes('ARC1911') && !BibleStore.has('ARC1911') && navigator.onLine !== false) {
+    BibleStore.download('ARC1911', VERSIONS[0].size);
+  }
+});
 checkReminders();
 setInterval(checkReminders, 30000);
 
