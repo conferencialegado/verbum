@@ -1,7 +1,7 @@
 /* Verbum · compartilhar e instalar no celular */
 (() => {
   // Link público do app. Troque aqui se o Verbum ganhar um endereço próprio.
-  const SHARE_URL = (window.VERBUM_CONFIG && window.VERBUM_CONFIG.appUrl) || location.href.split('#')[0];
+  const SHARE_URL = (window.VERBUM_CONFIG && (window.VERBUM_CONFIG.shareUrl || window.VERBUM_CONFIG.appUrl)) || location.href.split('#')[0];
   const SHARE_TITLE = 'Verbum — palavra viva';
   const SHARE_TEXT = 'Conheça o Verbum: esboços de pregação, Bíblia, agenda e avisos num só app para pastores.';
 
