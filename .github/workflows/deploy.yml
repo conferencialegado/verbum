@@ -64,8 +64,17 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.acct.outputs.account }}
         run: |
-          npx --yes wrangler@4 deploy
-          printf '%s' "$VAPID_PRIVATE_KEY" | npx --yes wrangler@4 secret put VAPID_PRIVATE_KEY
+          # Em conta nova o Cloudflare demora alguns segundos para registrar o Worker: tenta de novo
+          for i in 1 2 3 4; do
+            if npx --yes wrangler@4 deploy; then break; fi
+            if [ "$i" = 4 ]; then exit 1; fi
+            echo "Tentando de novo em 20 s…"; sleep 20
+          done
+          for i in 1 2 3; do
+            if printf '%s' "$VAPID_PRIVATE_KEY" | npx --yes wrangler@4 secret put VAPID_PRIVATE_KEY; then break; fi
+            if [ "$i" = 3 ]; then exit 1; fi
+            sleep 15
+          done
           URL="https://verbum-push.${{ steps.acct.outputs.subdomain }}.workers.dev"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Servidor no ar: $URL" >> "$GITHUB_STEP_SUMMARY"
@@ -91,7 +100,7 @@ jobs:
           cat app/config.js
 
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: app
       - id: pages
