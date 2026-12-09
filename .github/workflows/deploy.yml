@@ -1,0 +1,98 @@
+name: Publicar Verbum
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar-verbum
+  cancel-in-progress: false
+
+jobs:
+  servidor:
+    name: Servidor de notificações (Cloudflare)
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar segredos
+        id: check
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$VAPID_PRIVATE_KEY" ]; then
+            echo "Segredos do Cloudflare ainda não configurados — publicando só o app."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Conta e subdomínio workers.dev
+        id: acct
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          API=https://api.cloudflare.com/client/v4
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ACC=$(curl -fsS -H "$AUTH" "$API/accounts" | jq -r '.result[0].id // empty')
+          if [ -z "$ACC" ]; then echo "::error::O token do Cloudflare não tem acesso a nenhuma conta."; exit 1; fi
+          echo "account=$ACC" >> "$GITHUB_OUTPUT"
+          SUB=$(curl -sS -H "$AUTH" "$API/accounts/$ACC/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$SUB" ]; then
+            for NAME in verbum-legado "verbum-${ACC:0:6}"; do
+              R=$(curl -sS -X PUT -H "$AUTH" -H "Content-Type: application/json" \
+                  -d "{\"subdomain\":\"$NAME\"}" "$API/accounts/$ACC/workers/subdomain")
+              if echo "$R" | jq -e '.success == true' >/dev/null; then SUB=$NAME; break; fi
+              echo "Subdomínio $NAME indisponível: $(echo "$R" | jq -c '.errors')"
+            done
+          fi
+          if [ -z "$SUB" ]; then echo "::error::Não consegui criar o subdomínio workers.dev."; exit 1; fi
+          echo "subdomain=$SUB" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar servidor
+        id: deploy
+        if: steps.check.outputs.ready == 'true'
+        working-directory: worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.acct.outputs.account }}
+        run: |
+          npx --yes wrangler@4 deploy
+          printf '%s' "$VAPID_PRIVATE_KEY" | npx --yes wrangler@4 secret put VAPID_PRIVATE_KEY
+          URL="https://verbum-push.${{ steps.acct.outputs.subdomain }}.workers.dev"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Servidor no ar: $URL" >> "$GITHUB_STEP_SUMMARY"
+
+  app:
+    name: App (GitHub Pages)
+    needs: servidor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ligar o app ao servidor
+        env:
+          PUSH_URL: ${{ needs.servidor.outputs.url }}
+        run: |
+          if [ -n "$PUSH_URL" ]; then
+            sed -i "s#pushUrl: '[^']*'#pushUrl: '$PUSH_URL'#" app/config.js
+          fi
+          cat app/config.js
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: app
+      - id: pages
+        uses: actions/deploy-pages@v4

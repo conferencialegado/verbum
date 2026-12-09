@@ -1,0 +1,31 @@
+# Verbum — palavra viva
+
+App para pastores: esboços de pregação, Bíblia, agenda com mapas, avisos e planos de leitura.
+Funciona no celular como app instalado e envia notificações dos compromissos da agenda.
+
+**Endereço do app:** https://conferencialegado.github.io/verbum/
+
+## Como instalar
+
+- **iPhone:** abra o endereço no Safari → Compartilhar → *Adicionar à Tela de Início*. Abra pelo ícone e toque em *Ativar notificações*.
+- **Android:** abra no Chrome → ⋮ → *Instalar app*. Abra pelo ícone e toque em *Ativar notificações*.
+
+## Como funciona
+
+| Pasta | O quê | Onde roda |
+| --- | --- | --- |
+| `app/` | O app (HTML, CSS, JS, service worker) | GitHub Pages |
+| `worker/` | Servidor de notificações (Web Push + Durable Objects com alarmes) | Cloudflare Workers, plano gratuito |
+
+Cada aparelho envia ao servidor só a lista de lembretes da própria agenda (horário, título e local).
+Esboços, anotações e o resto dos dados ficam apenas no celular de cada pessoa.
+
+## Publicação
+
+Todo `push` na branch `main` publica tudo pelo GitHub Actions (`.github/workflows/deploy.yml`).
+Segredos necessários no repositório (*Settings → Secrets and variables → Actions*):
+
+- `CLOUDFLARE_API_TOKEN` — token do Cloudflare criado com o modelo **Edit Cloudflare Workers**
+- `VAPID_PRIVATE_KEY` — chave privada das notificações (a pública está em `worker/wrangler.toml` e `app/config.js`)
+
+Sem os segredos, o app é publicado normalmente, só sem notificações.
