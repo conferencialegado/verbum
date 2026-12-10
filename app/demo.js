@@ -23,6 +23,8 @@
     { uid: 'tiago00008', name: 'Pr. Tiago Alves', color: '#6366f1', bio: 'Louvor e adoração', mutualCount: 1, mutual: ['Pr. João Lima'] },
     { uid: 'lucas00009', name: 'Lucas Ferreira', color: '#eab308', bio: 'Líder de célula', mutualCount: 1, mutual: ['Pra. Ana Souza'] },
   ];
+  const SENT = {};
+  const uname = x => norm(x.name).replace(/^(pra?|pastora?)\.?\s+/, '').replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
   const DANIEL = { uid: 'daniel0005', name: 'Pr. Daniel Rocha', color: '#ef4444', bio: 'Pastor auxiliar' };
   const msg = (id, who, text, at, kind = 'chat') => ({ id, at, kind, text, device: who, name: who === 'me' ? '' : (FR[who] || {}).name, color: who === 'me' ? '' : (FR[who] || {}).color });
 
@@ -153,11 +155,28 @@
         const n = (p.emails || []).length + (p.phones || []).length;
         return { ok: true, searched: n, people: n ? SUGGEST.slice(0, Math.min(2, n)).map(x => ({ ...x, mutualCount: 0, friend: !!D.friends[x.uid] })) : [] };
       }
+      if (action === 'search') {
+        const q = norm(String(p.q || '').replace(/^@/, ''));
+        const all = [...Object.entries(FR).map(([uid, f]) => ({ uid, ...f })), ...SUGGEST, DANIEL];
+        return { ok: true, users: all.filter(x => x.uid !== 'botverbum4' && (norm(x.name).includes(q) || uname(x).includes(q))).map(x => ({ uid: x.uid, username: uname(x), name: x.name, color: x.color, photo: '' })) };
+      }
+      if (action === 'user') {
+        const all = [...Object.entries(FR).map(([uid, f]) => ({ uid, ...f })), ...SUGGEST, DANIEL];
+        const x = all.find(y => y.uid === p.to || uname(y) === String(p.username || '').replace(/^@/, ''));
+        if (!x) throw Object.assign(new Error('Usuário não encontrado.'), { status: 404 });
+        const friend = !!D.friends[x.uid];
+        const dm = Object.entries(D.chats).find(([, c]) => c.uid === x.uid);
+        const posts = await Promise.all(D.posts.filter(y => y.uid === x.uid).map(async y => ({ id: y.id, at: y.at, text: y.text, img: await postImage(y), likes: y.likes, liked: y.liked, author: { uid: x.uid, ...person(x.uid) }, mine: false })));
+        return { ok: true, user: { uid: x.uid, username: uname(x), name: x.name, color: x.color, photo: '', bio: x.bio || '' },
+          stats: { friends: 12 + x.name.length % 30, posts: posts.length || 3 }, relation: friend ? 'friend' : D.requests[x.uid] ? 'incoming' : SENT[x.uid] ? 'sent' : 'none',
+          dm: dm ? dm[0] : null, mutual: x.mutual || ['Pr. João Lima'], mutualCount: x.mutualCount || 1, posts: friend ? posts : [] };
+      }
       if (action === 'reg-sync') return { ok: true, account: {} };
       if (action === 'username') return { ok: true, username: p.username };
       if (action === 'phone') return { ok: true, discover: p.discover !== false };
       if (action === 'request' && p.to) {
-        const sg = SUGGEST.find(x => x.uid === p.to) || { name: 'Amigo' };
+        SENT[p.to] = true;
+        const sg = SUGGEST.find(x => x.uid === p.to) || (p.to === DANIEL.uid ? DANIEL : { name: 'Amigo' });
         setTimeout(() => {
           FR[p.to] = { name: sg.name, color: sg.color, bio: sg.bio || '' };
           D.friends[p.to] = { ...FR[p.to], since: Date.now() };
@@ -243,6 +262,18 @@
         g.msgs.push(msg(`m${Date.now()}`, 'me', p.text, Date.now(), p.kind || 'chat'));
         persist();
         const others = g.members.filter(m => m !== 'me');
+        const inv = String(p.text).match(/\[\[LER:(\w+)\]\]/);
+        if (inv && others[0] && D.groups[inv[1]]) {
+          const f = others[0];
+          setTimeout(() => {
+            const rg = D.groups[inv[1]];
+            if (!rg.members.includes(f)) rg.members.push(f);
+            rg.msgs.push(msg(`s${Date.now()}`, f, `${(FR[f] || {}).name} aceitou o convite e entrou no grupo`, Date.now(), 'system'));
+            persist();
+          }, 2500);
+          deliver(code, f, 'Aceito! Já entrei no grupo da leitura 🙌📖', 3000);
+          return { ok: true };
+        }
         if (others.includes('botverbum4')) deliver(code, 'botverbum4', botReply(p.text), 1200);
         else if (others.length) deliver(code, others[Math.floor(Math.random() * others.length)], FRIEND_REPLIES[Math.floor(Math.random() * FRIEND_REPLIES.length)], 2500);
         return { ok: true };

@@ -9,7 +9,7 @@ function profile() {
   if (!data.profile.color) data.profile.color = ['#f97316', '#3b82f6', '#a855f7', '#10b981', '#ef4444', '#eab308'][Math.floor(Math.random() * 6)];
   return data.profile;
 }
-const initials = n => (n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+const initials = n => ((n || '').replace(/[^\p{L}\p{N}\s]/gu, '').trim() || '?').split(/\s+/).slice(0, 2).map(x => [...x][0]).join('').toUpperCase();
 const photoSrc = u => !u ? '' : /^(data:|https?:)/.test(u) ? u : `${G.base()}${u}`;
 function avatar(name, color, size = 34, photo = '') {
   const src = photoSrc(photo);

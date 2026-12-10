@@ -303,7 +303,7 @@ export class Group extends DurableObject {
     if (!notify) return;
     info = info || (await st.get('info'));
     const title = info.kind === 'dm' ? (msg.name || 'Verbum') : msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
-    const body = msg.text.slice(0, 140);
+    const body = msg.text.replace(/\[\[LER:\w+\]\]\s*/, "").slice(0, 140);
     const others = Object.keys(members).filter(d => d !== m.device);
     this.ctx.waitUntil(Promise.all(others.map(d =>
       this.env.DEVICE.get(this.env.DEVICE.idFromName(d))
@@ -339,6 +339,7 @@ export class User extends DurableObject {
 
     // ---- chamadas internas (entre servidores)
     if (action === 'i-whois') return json({ owner, profile });
+    if (action === 'i-hasreq') return json({ has: !!((await st.get('requests')) || {})[payload.from] });
     if (action === 'i-acct') return json({ email: (await st.get('email')) || '', username: (await st.get('username')) || '', phone: (await st.get('phone')) || '' });
     if (action === 'i-aicount') {
       const day = new Date().toISOString().slice(0, 10);
@@ -542,11 +543,24 @@ export class Auth extends DurableObject {
       const k = `acc:${payload.uid}`;
       const cur = (await st.get(k)) || { created: Date.now() };
       const rec = { ...cur };
-      for (const f of ['email', 'username', 'name', 'phone']) if (payload[f] !== undefined) rec[f] = payload[f];
+      for (const f of ['email', 'username', 'name', 'phone', 'discover']) if (payload[f] !== undefined) rec[f] = payload[f];
       rec.uid = payload.uid; rec.seen = Date.now();
       if (payload.created) rec.created = Math.min(rec.created, payload.created);
       await st.put(k, rec);
       return json({ ok: true });
+    }
+    if (action === 'reg-search') {
+      const q = String(payload.q || '').toLowerCase().replace(/^@/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (q.length < 2) return json({ users: [] });
+      const all = await st.list({ prefix: 'acc:' });
+      const hits = [];
+      for (const r of all.values()) {
+        if (r.discover === false || r.uid === payload.me) continue;
+        const u = (r.username || ''), n = (r.name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const rank = u === q ? 0 : u.startsWith(q) ? 1 : n.split(/\s+/).some(w => w.startsWith(q)) ? 2 : u.includes(q) || n.includes(q) ? 3 : -1;
+        if (rank >= 0) hits.push([rank, r]);
+      }
+      return json({ users: hits.sort((a, b) => a[0] - b[0]).slice(0, 15).map(([, r]) => ({ uid: r.uid, username: r.username || '', name: r.name || '' })) });
     }
     if (action === 'reg-del') { await st.delete(`acc:${payload.uid}`); return json({ ok: true }); }
     if (action === 'reg-list') {
@@ -813,7 +827,7 @@ async function userRoute(req, env, url) {
   const mine = await callDO(me, 'i-whois', {});
   const isOwner = mine.owner === payload.device;
 
-  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone', 'reg-sync', 'username'].includes(action)) {
+  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone', 'reg-sync', 'username', 'search', 'user'].includes(action)) {
     if (!isOwner) return json({ error: 'sem permissão' }, 403);
   }
   if (action === 'befriend') {
@@ -826,6 +840,45 @@ async function userRoute(req, env, url) {
     await callDO(userStub(env, fid), 'i-inbox', { type: 'friend', text: `${mine.profile.name} aceitou seu convite e agora é seu amigo`, from: mine.profile, code });
     await pushTo(env, fr.owner, 'Novo amigo no Verbum', `${mine.profile.name} agora é seu amigo`);
     return json({ ok: true, code, friend: { uid: fid, ...fr.profile } });
+  }
+  if (action === 'search') {
+    const out = await callDO(regStub(env), 'reg-search', { q: payload.q, me: uid });
+    const users = await Promise.all((out.users || []).map(async u => {
+      const d = await callDO(userStub(env, u.uid), 'i-friends', {});
+      return d.profile && d.discover ? { ...u, name: d.profile.name, color: d.profile.color, photo: d.profile.photo || '' } : null;
+    }));
+    return json({ ok: true, users: users.filter(Boolean) });
+  }
+  if (action === 'user') {
+    // Perfil estilo Instagram: aberto para quem é amigo
+    let tid = String(payload.to || '');
+    const uname = String(payload.username || '').toLowerCase().replace(/^@/, '');
+    if (!UID_RE.test(tid)) {
+      if (!USER_RE.test(uname)) return json({ error: 'Usuário não encontrado.' }, 404);
+      const ix = await callDO(env.AUTH.get(env.AUTH.idFromName(`user:${uname}`)), 'idx-get', {});
+      if (!ix.uid) return json({ error: 'Usuário não encontrado.' }, 404);
+      tid = ix.uid;
+    }
+    const t = userStub(env, tid);
+    const [info, acct, posts, meData, sent] = await Promise.all([
+      callDO(t, 'i-friends', {}), callDO(t, 'i-acct', {}), callDO(t, 'i-posts', {}), callDO(me, 'me', { device: payload.device }), callDO(t, 'i-hasreq', { from: uid }),
+    ]);
+    if (!info.profile) return json({ error: 'Usuário não encontrado.' }, 404);
+    const friend = !!(meData.friends || {})[tid];
+    const incoming = !!(meData.requests || {})[tid];
+    const dm = Object.entries(meData.chats || {}).find(([, c]) => c.kind === 'dm' && c.uid === tid);
+    const mutual = Object.keys(info.friends || {}).filter(f => (meData.friends || {})[f]).map(f => info.friends[f].name);
+    return json({
+      ok: true, me: tid === uid,
+      user: { uid: tid, username: acct.username, name: info.profile.name, color: info.profile.color, photo: info.profile.photo || '', bio: info.profile.bio || '' },
+      stats: { friends: Object.keys(info.friends || {}).length, posts: (posts.posts || []).length },
+      relation: tid === uid ? 'me' : friend ? 'friend' : incoming ? 'incoming' : sent.has ? 'sent' : 'none',
+      dm: dm ? dm[0] : null, mutual: mutual.slice(0, 3), mutualCount: mutual.length,
+      posts: friend || tid === uid ? (posts.posts || []).slice().reverse().slice(0, 30).map(p => ({
+        id: p.id, at: p.at, text: p.text, img: p.img ? `/u/img/${tid}/${p.img}` : null, likes: (p.likes || []).length, liked: (p.likes || []).includes(uid),
+        author: { uid: tid, name: info.profile.name, color: info.profile.color, photo: info.profile.photo || '' }, mine: tid === uid,
+      })) : [],
+    });
   }
   if (action === 'reg-sync') {
     // Contas antigas entram no cadastro geral quando abrem o app
@@ -863,7 +916,7 @@ async function userRoute(req, env, url) {
       await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${tel}`)), 'tel-set', { uid });
     }
     await callDO(me, 'phone-set', { device: payload.device, phone: tel });
-    await callDO(regStub(env), 'reg-put', { uid, phone: tel });
+    await callDO(regStub(env), 'reg-put', { uid, phone: tel, discover: out.discover });
     return json({ ok: true, phone: tel, discover: out.discover });
   }
   if (action === 'suggest') {
