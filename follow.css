@@ -1,0 +1,58 @@
+/* Procurar pessoas e perfil */
+.fw-search { display: flex; align-items: center; gap: 8px; padding: 0 14px; margin: 4px 0 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--pv-line); }
+.fw-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; font: inherit; font-size: 16px; padding: 13px 0; outline: none; }
+.fw-search button { border: 0; background: rgba(255, 255, 255, 0.1); color: #fff; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 0.7rem; }
+.fw-res { display: grid; gap: 4px; margin-bottom: 10px; }
+.fw-hit { display: flex; align-items: center; gap: 12px; padding: 8px 6px; border: 0; background: transparent; color: #fff; text-align: left; border-radius: 14px; cursor: pointer; animation: fdIn 0.25s ease; }
+.fw-hit:hover { background: rgba(255, 255, 255, 0.05); }
+.fw-hit span { display: grid; }
+.fw-hit small { color: var(--pv-soft); }
+.fw-empty { color: var(--pv-soft); font-size: 0.88rem; margin: 6px 4px 12px; }
+
+.fw-prof { padding-bottom: 30px; animation: fdIn 0.3s ease; }
+.fw-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 0 14px; }
+.fw-top b { font-size: 1.05rem; }
+.fw-top span { width: 40px; }
+.fw-head { display: flex; align-items: center; gap: 22px; }
+.fw-ring { padding: 3px; border-radius: 50%; background: conic-gradient(#f97316, #ec4899, #a855f7, #f97316); }
+.fw-ring > * { border: 3px solid #0b1020; }
+.fw-stats { flex: 1; display: flex; justify-content: space-around; text-align: center; }
+.fw-stats b { display: block; font-size: 1.25rem; }
+.fw-stats small { color: var(--pv-soft); font-size: 0.8rem; }
+.fw-name { margin: 14px 2px 12px; }
+.fw-name b { font-size: 1.05rem; }
+.fw-name p { margin: 4px 0; color: #dbe2ef; line-height: 1.45; }
+.fw-name small { color: var(--pv-soft); font-size: 0.8rem; }
+.fw-act { display: flex; gap: 8px; }
+.fw-act .pv-btn { flex: 1; }
+.fw-read, .fw-dmbar button { width: 100%; margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid rgba(249, 115, 22, 0.4); background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(249, 115, 22, 0.05)); color: #fff; font-weight: 600; cursor: pointer; }
+.fw-dmbar { display: flex; gap: 8px; margin: 8px 0 4px; }
+.fw-dmbar button { margin-top: 0; padding: 9px; font-size: 0.85rem; }
+.fw-dmbar button:last-child { border-color: var(--pv-line); background: rgba(255, 255, 255, 0.05); }
+.fw-posts { margin-top: 18px; border-top: 1px solid var(--pv-line); padding-top: 6px; }
+.fw-lock { text-align: center; padding: 34px 18px; color: var(--pv-soft); display: grid; gap: 6px; }
+.fw-lock span { font-size: 2rem; }
+.fw-lock b { color: #fff; font-size: 1.05rem; }
+.fw-lock p { margin: 0; line-height: 1.5; }
+.fw-pick { margin-top: 12px; }
+.fw-devos { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.fw-devo { aspect-ratio: 3 / 4; border-radius: 14px; border: 0; display: grid; align-content: end; text-align: left; padding: 10px; color: #fff; cursor: pointer; }
+.fw-devo b { font-family: var(--pv-serif); font-weight: 400; font-size: 1rem; line-height: 1.15; }
+.fw-devo small { font-size: 0.68rem; opacity: 0.85; }
+.fw-inv { display: grid; gap: 8px; padding: 4px 0; }
+.fw-inv-ic { font-size: 1.6rem; }
+.fw-inv button { border: 0; border-radius: 10px; padding: 9px 12px; background: #fff; color: #0b1020; font-weight: 700; cursor: pointer; }
+.fw-bibletext { font-family: var(--pv-serif); font-size: 1.12rem; line-height: 1.85; margin: 10px 0 20px; }
+.fw-bibletext p { margin: 0 0 0.9em; }
+.fw-bibletext sup { font-family: system-ui, sans-serif; font-size: 0.6em; color: #fdba74; font-weight: 700; margin-right: 5px; }
+
+/* Reflexão obrigatória */
+.rf-gate { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: radial-gradient(120% 70% at 50% 0%, #2a1a3d, #070a12 70%); overflow-y: auto; }
+body.rf-on { overflow: hidden; }
+.rf-card { width: min(480px, 100%); display: grid; gap: 12px; text-align: center; color: #fff; animation: prFade 0.5s ease; }
+.rf-ic { font-size: 46px; }
+.rf-card small { font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; color: #fdba74; font-weight: 700; }
+.rf-card h1 { font-family: var(--pv-serif); font-weight: 400; font-size: clamp(1.6rem, 6vw, 2.1rem); line-height: 1.2; margin: 0; }
+.rf-card p { margin: 0; color: #c3cad8; line-height: 1.5; }
+.rf-card textarea { width: 100%; box-sizing: border-box; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06); color: #fff; padding: 14px; font: 1.05rem/1.6 var(--pv-serif); resize: vertical; text-align: left; }
+.rf-card textarea:focus { outline: none; border-color: #f97316; }

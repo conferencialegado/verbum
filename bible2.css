@@ -1,0 +1,56 @@
+/* Versículos arejados */
+.rd-spaced { display: grid; }
+.rd-p { margin: 0 0 1.05em; line-height: 1.9; position: relative; }
+.rd-p .rd-v { display: inline; padding: 2px 0; }
+.rd-p sup { font-size: 0.55em; margin-right: 6px; }
+.rd-pop { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; font-family: system-ui, sans-serif; animation: cadPop 0.2s ease; }
+.rd-pop button { border: 1px solid var(--rd-line); background: var(--rd-panel); color: var(--rd-ink); border-radius: 999px; padding: 8px 14px; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.rd-pop button:first-child { background: var(--rd-accent); color: #fff; border-color: transparent; }
+@keyframes cadPop { from { opacity: 0; transform: translateY(-4px); } }
+.rd-cadbtn svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+
+/* Bíblia com caderno */
+.cad {
+  position: fixed; z-index: 15; display: flex; flex-direction: column;
+  background: var(--rd-panel); color: var(--rd-ink); border: 1px solid var(--rd-line);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.cad-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px 6px; position: relative; }
+.cad-grip { display: none; }
+.cad-title { flex: 1; min-width: 0; }
+.cad-title small { display: block; font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rd-accent); font-weight: 700; }
+.cad-title b { font-family: "Literata", Georgia, serif; font-weight: 400; font-size: 1.1rem; }
+.cad-saved { font-size: 0.72rem; color: var(--rd-soft); }
+.cad-close { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--rd-chip); color: var(--rd-ink); cursor: pointer; }
+.cad-tools { display: flex; gap: 6px; padding: 4px 12px 8px; align-items: center; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--rd-line); }
+.cad-tools button { flex: none; border: 0; background: var(--rd-chip); color: var(--rd-ink); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer; }
+.cad-hint { flex: none; margin-left: auto; font-size: 0.7rem; color: var(--rd-soft); padding-left: 6px; }
+.cad-paper {
+  flex: 1; overflow-y: auto; outline: none; padding: 6px 18px 30px;
+  font-family: "Literata", Georgia, serif; font-size: 1rem; line-height: 32px;
+  background-image: linear-gradient(transparent 31px, var(--rd-line) 31px);
+  background-size: 100% 32px; background-attachment: local; background-position: 0 6px;
+}
+.cad-paper:empty::before { content: attr(data-placeholder); color: var(--rd-soft); font-style: italic; }
+.cad-paper p, .cad-paper ul { margin: 0; }
+.cad-paper blockquote { margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--rd-accent); font-style: italic; color: color-mix(in srgb, var(--rd-ink) 85%, var(--rd-bg)); }
+.cad-paper blockquote b { font-style: normal; color: var(--rd-accent); font-family: system-ui, sans-serif; font-size: 0.8em; margin-right: 4px; }
+.cad-paper img.sketch { max-width: 100%; }
+
+/* Computador e tablet deitado: caderno à direita, como uma Bíblia de margem larga */
+@media (min-width: 900px) {
+  .cad { top: 0; right: 0; bottom: 0; width: min(420px, 38vw); border-width: 0 0 0 1px; padding-top: env(safe-area-inset-top); }
+  body.cad-on #view, body.cad-on main { margin-right: min(420px, 38vw); }
+  body.cad-on .tabbar { left: calc((100vw - min(420px, 38vw)) / 2); width: min(560px, calc(100vw - min(420px, 38vw) - 24px)); }
+}
+/* Celular: caderno embaixo, recolhível */
+@media (max-width: 899px) {
+  .cad { left: 0; right: 0; bottom: 0; height: 46vh; border-radius: 22px 22px 0 0; border-width: 1px 0 0; box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.35); padding-bottom: env(safe-area-inset-bottom); }
+  .cad-grip { display: block; position: absolute; top: 5px; left: 50%; transform: translateX(-50%); width: 44px; height: 5px; border-radius: 4px; border: 0; padding: 0; background: var(--rd-line); cursor: pointer; }
+  .cad-head { padding-top: 16px; }
+  .cad.min { height: auto; }
+  .cad.min .cad-tools, .cad.min .cad-paper { display: none; }
+  body.cad-on .tabbar { display: none; }
+  body.cad-on { padding-bottom: 48vh; }
+  body.cad-on.cad-min { padding-bottom: 90px; }
+}

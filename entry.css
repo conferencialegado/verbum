@@ -1,0 +1,54 @@
+/* Entrada do Verbum — versão limpa */
+.au-gate { background: #0a0d14; padding: calc(20px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+.au-card { width: min(380px, 100%); gap: 12px; }
+.au-card h1 { font-family: var(--pv-serif); font-weight: 400; font-size: 2rem; letter-spacing: -0.01em; color: #f5f3ee; margin: 0; }
+.au-card > p { color: #8b93a3; font-size: 0.95rem; margin: 0 0 8px; }
+.au-logo svg { width: 46px; height: 46px; filter: none; }
+.au-logo rect { fill: #f97316; }
+
+/* Boas-vindas: marca no meio, botões embaixo */
+.au-welcome { min-height: calc(100vh - 60px); min-height: calc(100dvh - 60px); grid-template-rows: 1fr auto; margin: 0; text-align: center; }
+.au-hero { align-self: center; display: grid; justify-items: center; gap: 14px; }
+.au-hero h1 { font-size: 2.6rem; }
+.au-hero p { color: #8b93a3; font-size: 1rem; line-height: 1.55; margin: 0; }
+.au-actions { display: grid; gap: 10px; }
+
+.au-primary, .au-secondary { width: 100%; height: 54px; border-radius: 14px; font: 600 1rem system-ui, -apple-system, sans-serif; cursor: pointer; transition: opacity 0.15s, background 0.15s; }
+.au-primary { border: 0; background: #f5f3ee; color: #0a0d14; }
+.au-primary:active { opacity: 0.85; }
+.au-primary:disabled { opacity: 0.5; }
+.au-secondary { border: 1px solid #262c38; background: transparent; color: #f5f3ee; }
+.au-secondary:active { background: #141922; }
+.au-fine { color: #5d6575; font-size: 0.75rem; margin: 6px 0 0; text-align: center; }
+.au-inline { color: #8b93a3; }
+.au-demo { font-size: 0.8rem; padding: 0; border: 0; background: none; color: #fdba74; text-align: center; }
+
+/* Formulários */
+.au-back { width: 40px; height: 40px; margin: 0 0 18px -10px; display: grid; place-items: center; border-radius: 50%; }
+.au-back svg { width: 22px; height: 22px; fill: none; stroke: #f5f3ee; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.au-back:active { background: #141922; }
+#au-form { gap: 16px; margin-top: 10px; }
+#au-form label { gap: 7px; font-size: 0.8rem; font-weight: 500; color: #8b93a3; }
+#au-form input, .au-card select {
+  height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid #1d2330; background: #11151e;
+  color: #f5f3ee; font: 16px system-ui, -apple-system, sans-serif; transition: border-color 0.15s;
+}
+#au-form input::placeholder { color: #4b5363; }
+#au-form input:focus, .au-card select:focus { outline: none; border-color: #4b5363; }
+.au-at { position: relative; background: none; }
+.au-at i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); padding: 0; color: #5d6575; font-weight: 500; pointer-events: none; }
+.au-at input { padding-left: 34px !important; width: 100%; }
+.au-pw { position: relative; }
+.au-pw input { width: 100%; padding-right: 84px !important; }
+.au-pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 40px; padding: 0 12px; border-radius: 9px; font: 500 0.8rem system-ui, sans-serif; color: #8b93a3; opacity: 1; }
+.au-hint { font-size: 0.75rem; color: #5d6575; }
+.au-err { font-size: 0.85rem; color: #fca5a5; background: rgba(239, 68, 68, 0.08); border-radius: 10px; padding: 10px 12px; }
+#au-form .au-primary { margin-top: 6px; }
+.au-switch { padding: 12px 0 0; font-size: 0.88rem; color: #8b93a3; }
+.au-switch b { color: #f5f3ee; font-weight: 600; }
+.au-switch + .au-switch { padding-top: 4px; }
+
+/* Complete seu cadastro e código */
+.au-complete .au-key, .au-code .au-key { font-size: 28px; }
+.au-two { grid-template-columns: 1fr 100px; }
+.au-card:not(.au-welcome) .au-demo { text-align: left; }
