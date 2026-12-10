@@ -53,8 +53,8 @@ try {
   await post('/g/post', g(B, { code: cg.code, text: '🙏 O que Deus falou comigo: Cristo no centro de tudo.' }));
   const gi = await post('/g/info', g(A, { code: cg.code }));
   ok('Reflexão aparece no grupo', (gi.msgs || []).some(x => x.text.includes('O que Deus falou')) && gi.members.length === 2, `${(gi.members || []).length} participantes`);
-  const meB2 = await post('/u/me', u(B));
-  ok('Convite de leitura nos avisos', (meB2.inbox || []).some(x => x.type === 'devo' || x.type === 'friend'));
+  const meA = await post('/u/me', u(A));
+  ok('Aviso de "pedido aceito" chega', (meA.inbox || []).some(x => x.type === 'friend'));
 
   const ps = await post('/u/post', u(B, { text: 'Publicação de teste no mural' }));
   ok('Publicar no mural', ps.ok, ps.error);
