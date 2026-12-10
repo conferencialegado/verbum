@@ -9,10 +9,16 @@ const A = { login: `teste-a-${R}@verbum.app`, username: `teste_a_${R}`, name: 'P
 const B = { login: `teste-b-${R}@verbum.app`, username: `teste_b_${R}`, name: 'Pr. Teste B', password: 'teste-lancamento-2', phone: tel() };
 try {
   for (const P of [A, B]) {
-    const o = await post('/a/signup', P);
-    ok(`Criar conta ${P.name}`, o.uid && o.key && o.recovery, o.error);
+    const o = await post('/a/signup', { login: P.login, username: P.username, password: P.password });
+    ok(`Criar conta ${P.name} (só e-mail, @usuário e senha)`, o.uid && o.key && o.recovery, o.error);
     P.uid = o.uid; P.key = o.key;
+    const again = await post('/a/signup', { login: P.login, username: P.username, password: P.password });
+    ok('Tentar criar de novo com a mesma senha só entra', again.uid === P.uid, again.error);
+    const c = await post('/u/complete', { uid: P.uid, device: P.key, name: P.name, phone: P.phone, city: 'Campo Bom', state: 'RS', church: 'Igreja Teste', role: 'Pastor(a)' });
+    ok(`Completar cadastro ${P.name}`, c.ok && c.account.city === 'Campo Bom', c.error);
   }
+  const chk = await post('/a/check', { username: A.username });
+  ok('Nome de usuário em uso aparece como ocupado', chk.valid && !chk.free);
   const lg = await post('/a/login', { login: '@' + A.username, password: A.password });
   ok('Entrar com @usuário e senha', lg.uid === A.uid, lg.error);
   const bad = await post('/a/login', { login: A.login, password: 'errada' });

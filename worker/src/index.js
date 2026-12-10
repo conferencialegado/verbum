@@ -340,7 +340,11 @@ export class User extends DurableObject {
     // ---- chamadas internas (entre servidores)
     if (action === 'i-whois') return json({ owner, profile });
     if (action === 'i-hasreq') return json({ has: !!((await st.get('requests')) || {})[payload.from] });
-    if (action === 'i-acct') return json({ email: (await st.get('email')) || '', username: (await st.get('username')) || '', phone: (await st.get('phone')) || '' });
+    if (action === 'i-acct') {
+      const o = {};
+      for (const f of ['email', 'username', 'phone', 'city', 'state', 'church', 'role', 'address']) o[f] = (await st.get(f)) || '';
+      return json(o);
+    }
     if (action === 'i-aicount') {
       const day = new Date().toISOString().slice(0, 10);
       const k = `ai:${day}`;
@@ -423,11 +427,11 @@ export class User extends DurableObject {
     if (!owner || owner !== payload.device) return json({ error: 'sem permissão' }, 403);
 
     if (action === 'acct-set') {
-      for (const f of ['email', 'username', 'phone']) if (payload[f] !== undefined) await st.put(f, payload[f]);
+      for (const f of ['email', 'username', 'phone', 'city', 'state', 'church', 'role', 'address']) if (payload[f] !== undefined) await st.put(f, payload[f]);
       return json({ ok: true });
     }
     if (action === 'me') {
-      return json({ ok: true, profile, account: { email: (await st.get('email')) || '', username: (await st.get('username')) || '', phone: (await st.get('phone')) || '' }, friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {}, requests: (await st.get('requests')) || {}, inbox: ((await st.get('inbox')) || []).slice(-60).reverse() });
+      return json({ ok: true, profile, account: Object.fromEntries(await Promise.all(['email', 'username', 'phone', 'city', 'state', 'church', 'role', 'address'].map(async f => [f, (await st.get(f)) || '']))), friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {}, requests: (await st.get('requests')) || {}, inbox: ((await st.get('inbox')) || []).slice(-60).reverse() });
     }
     // Cofre: cópia na nuvem da agenda, esboços, anotações e progresso (em partes de 500 KB)
     if (action === 'vault-meta') return json({ ok: true, at: ((await st.get('vaultMeta')) || {}).at || 0 });
@@ -545,7 +549,7 @@ export class Auth extends DurableObject {
       const k = `acc:${payload.uid}`;
       const cur = (await st.get(k)) || { created: Date.now() };
       const rec = { ...cur };
-      for (const f of ['email', 'username', 'name', 'phone', 'discover']) if (payload[f] !== undefined) rec[f] = payload[f];
+      for (const f of ['email', 'username', 'name', 'phone', 'discover', 'city', 'state', 'church', 'role', 'address']) if (payload[f] !== undefined) rec[f] = payload[f];
       rec.uid = payload.uid; rec.seen = Date.now();
       if (payload.created) rec.created = Math.min(rec.created, payload.created);
       await st.put(k, rec);
@@ -572,6 +576,7 @@ export class Auth extends DurableObject {
     if (action === 'tel-get') return json({ uid: ((await st.get('tel')) || {}).uid || null });
     if (action === 'tel-set') { await st.put('tel', { uid: payload.uid }); return json({ ok: true }); }
     if (action === 'tel-del') { const t = await st.get('tel'); if (t && t.uid === payload.uid) await st.delete('tel'); return json({ ok: true }); }
+    if (action === 'rate-peek') return json({ n: ((await st.get('hits')) || []).filter(t => t > Date.now() - 3600e3).length });
     if (action === 'rate') {
       // Limite simples por IP (criação de contas e recuperação)
       const hits = ((await st.get('hits')) || []).filter(t => t > Date.now() - 3600e3);
@@ -640,6 +645,11 @@ async function authRoute(req, env, url) {
   let payload;
   try { payload = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
   const action = url.pathname.slice(3);
+  if (action === 'check') {
+    const username = String(payload.username || '').trim().toLowerCase().replace(/^@/, '');
+    if (!USER_RE.test(username)) return json({ ok: true, valid: false, free: false });
+    return json({ ok: true, valid: true, free: !(await callDO(env.AUTH.get(env.AUTH.idFromName(`user:${username}`)), 'idx-get', {})).uid });
+  }
   let login = String(payload.login || '').trim().toLowerCase().replace(/^@/, '');
   if (action !== 'signup' && !login.includes('@')) {
     if (!USER_RE.test(login)) return json({ error: 'E-mail ou nome de usuário incorretos.' }, 401);
@@ -651,10 +661,11 @@ async function authRoute(req, env, url) {
   const password = String(payload.password || '');
   if (password.length < 6 || password.length > 200) return json({ error: 'A senha precisa ter pelo menos 6 caracteres.' }, 400);
   const auth = env.AUTH.get(env.AUTH.idFromName(login));
+  // Limite por internet (operadoras de celular dividem o mesmo IP entre muita gente: limite folgado)
+  const ipStub = env.AUTH.get(env.AUTH.idFromName(`ip:${req.headers.get('CF-Connecting-IP') || 'local'}`));
   if (action === 'signup' || action === 'reset') {
-    const ip = req.headers.get('CF-Connecting-IP') || 'local';
-    const r = await callDO(env.AUTH.get(env.AUTH.idFromName(`ip:${ip}`)), 'rate', {});
-    if (r.n > 12) return json({ error: 'Muitas tentativas a partir desta internet. Tente de novo em 1 hora.' }, 429);
+    const r = await callDO(ipStub, 'rate-peek', {});
+    if (r.n >= 40) return json({ error: 'Muitas contas criadas a partir desta internet agora. Tente de novo em alguns minutos.' }, 429);
   }
   if (action === 'reset') {
     const out = await callDO(auth, 'reset', { code: payload.code, password });
@@ -686,25 +697,35 @@ async function authRoute(req, env, url) {
       adopt = who.owner === key;
     }
     if (!adopt) { uid = randStr(10); key = randStr(32, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'); }
-    // Nome de usuário e celular (obrigatórios nas contas novas)
+    // Criar conta: só e-mail, nome de usuário e senha. O resto vem em "Complete seu cadastro".
     const username = String(payload.username || '').trim().toLowerCase().replace(/^@/, '');
-    if (!USER_RE.test(username)) return json({ error: 'Escolha um nome de usuário de 3 a 20 letras ou números (pode usar . e _).' }, 400);
-    const tel = telKey(payload.phone);
-    if (!tel) return json({ error: 'Digite seu celular com DDD, ex.: (51) 99999-8888.' }, 400);
-    if ((await callDO(auth, 'lookup', {})).uid) return json({ error: 'Já existe uma conta com este e-mail. Toque em Entrar.' }, 409);
+    if (!USER_RE.test(username)) return json({ error: 'O nome de usuário precisa ter de 3 a 20 letras ou números, sem espaços nem acentos (pode usar . e _).' }, 400);
+    const exists = await callDO(auth, 'lookup', {});
+    if (exists.uid) {
+      // Tentou de novo depois de uma falha: se a senha confere, só entra
+      const again = await callDO(auth, 'login', { password });
+      if (again.ok) return json({ ok: true, uid: again.uid, key: again.key, existed: true });
+      return json({ error: 'Já existe uma conta com este e-mail. Toque em Voltar e depois em Entrar.' }, 409);
+    }
     const uIdx = env.AUTH.get(env.AUTH.idFromName(`user:${username}`));
-    if ((await callDO(uIdx, 'idx-get', {})).uid) return json({ error: 'Este nome de usuário já existe. Escolha outro.' }, 409);
-    const tIdx = env.AUTH.get(env.AUTH.idFromName(`tel:${tel}`));
-    if ((await callDO(tIdx, 'tel-get', {})).uid) return json({ error: 'Este celular já está em outra conta do Verbum.' }, 409);
+    if ((await callDO(uIdx, 'idx-get', {})).uid) return json({ error: `O nome de usuário @${username} já existe. Escolha outro.` }, 409);
     const out = await callDO(auth, 'signup', { uid, key, password });
     if (out.error) return json(out, 409);
-    await callDO(uIdx, 'idx-set', { uid, login });
-    await callDO(tIdx, 'tel-set', { uid });
-    const name = str(payload.name, 40) || login.split('@')[0];
-    if (!adopt) await callDO(userStub(env, uid), 'register', { device: key, name, color: str(payload.color, 16) || '#f97316' });
-    await callDO(userStub(env, uid), 'acct-set', { device: key, email: login, username, phone: tel });
-    await callDO(regStub(env), 'reg-put', { uid, email: login, username, name, phone: tel, created: Date.now() });
-    return json({ ok: true, uid, key, adopted: adopt, recovery: out.recovery, username, phone: tel });
+    await callDO(ipStub, 'rate', {});
+    // Passos seguintes não podem impedir a conta de existir; o app completa depois
+    try { await callDO(uIdx, 'idx-set', { uid, login }); } catch { /* ok */ }
+    const name = str(payload.name, 40) || username;
+    try {
+      if (!adopt) await callDO(userStub(env, uid), 'register', { device: key, name, color: str(payload.color, 16) || '#f97316' });
+      await callDO(userStub(env, uid), 'acct-set', { device: key, email: login, username });
+      await callDO(regStub(env), 'reg-put', { uid, email: login, username, name, created: Date.now() });
+    } catch { /* ok */ }
+    return json({ ok: true, uid, key, adopted: adopt, recovery: out.recovery, username });
+  }
+  if (action === 'check') {
+    const username = String(payload.username || '').trim().toLowerCase().replace(/^@/, '');
+    if (!USER_RE.test(username)) return json({ ok: true, valid: false, free: false });
+    return json({ ok: true, valid: true, free: !(await callDO(env.AUTH.get(env.AUTH.idFromName(`user:${username}`)), 'idx-get', {})).uid });
   }
   return json({ error: 'não encontrado' }, 404);
 }
@@ -858,7 +879,7 @@ async function userRoute(req, env, url) {
   const mine = await callDO(me, 'i-whois', {});
   const isOwner = mine.owner === payload.device;
 
-  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone', 'reg-sync', 'username', 'search', 'user'].includes(action)) {
+  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone', 'reg-sync', 'username', 'search', 'user', 'complete'].includes(action)) {
     if (!isOwner) return json({ error: 'sem permissão' }, 403);
   }
   if (action === 'befriend') {
@@ -871,6 +892,30 @@ async function userRoute(req, env, url) {
     await callDO(userStub(env, fid), 'i-inbox', { type: 'friend', text: `${mine.profile.name} aceitou seu convite e agora é seu amigo`, from: mine.profile, code });
     await pushTo(env, fr.owner, 'Novo amigo no Verbum', `${mine.profile.name} agora é seu amigo`);
     return json({ ok: true, code, friend: { uid: fid, ...fr.profile } });
+  }
+  if (action === 'complete') {
+    // "Complete seu cadastro": nome, celular, cidade, estado, igreja, função e endereço
+    const name = str(payload.name, 40).trim();
+    if (name.length < 2) return json({ error: 'Escreva seu nome.' }, 400);
+    const tel = telKey(payload.phone);
+    if (!tel) return json({ error: 'Digite seu celular com DDD, ex.: (51) 99999-8888.' }, 400);
+    const city = str(payload.city, 60).trim(), state = str(payload.state, 2).trim().toUpperCase();
+    if (city.length < 2) return json({ error: 'Escreva sua cidade.' }, 400);
+    if (!/^[A-Z]{2}$/.test(state)) return json({ error: 'Escolha seu estado.' }, 400);
+    const acct = await callDO(me, 'i-acct', {});
+    if (acct.phone !== tel) {
+      const tIdx = env.AUTH.get(env.AUTH.idFromName(`tel:${tel}`));
+      const cur = await callDO(tIdx, 'tel-get', {});
+      if (cur.uid && cur.uid !== uid) return json({ error: 'Este celular já está em outra conta do Verbum.' }, 409);
+      if (acct.phone) await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${acct.phone}`)), 'tel-del', { uid });
+      await callDO(tIdx, 'tel-set', { uid });
+    }
+    const extra = { church: str(payload.church, 80).trim(), role: str(payload.role, 40).trim(), address: str(payload.address, 160).trim() };
+    await callDO(me, 'acct-set', { device: payload.device, phone: tel, city, state, ...extra });
+    const prof = mine.profile || {};
+    await callDO(me, 'register', { device: payload.device, name, color: prof.color || '#f97316', bio: prof.bio || '', photo: prof.photo || '' });
+    await callDO(regStub(env), 'reg-put', { uid, name, phone: tel, city, state, ...extra, email: acct.email || undefined, username: acct.username || undefined });
+    return json({ ok: true, account: { ...acct, phone: tel, city, state, ...extra }, name });
   }
   if (action === 'search') {
     const out = await callDO(regStub(env), 'reg-search', { q: payload.q, me: uid });

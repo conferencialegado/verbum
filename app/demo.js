@@ -171,6 +171,7 @@
           stats: { friends: 12 + x.name.length % 30, posts: posts.length || 3 }, relation: friend ? 'friend' : D.requests[x.uid] ? 'incoming' : SENT[x.uid] ? 'sent' : 'none',
           dm: dm ? dm[0] : null, mutual: x.mutual || ['Pr. João Lima'], mutualCount: x.mutualCount || 1, posts: friend ? posts : [] };
       }
+      if (action === 'complete') return { ok: true, name: p.name, account: { phone: String(p.phone).replace(/\D/g, ''), city: p.city, state: p.state, church: p.church, role: p.role, address: p.address } };
       if (action === 'reg-sync') return { ok: true, account: {} };
       if (action === 'username') return { ok: true, username: p.username };
       if (action === 'phone') return { ok: true, discover: p.discover !== false };
