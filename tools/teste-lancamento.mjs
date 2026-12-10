@@ -62,7 +62,7 @@ try {
   const meA = await post('/u/me', u(A));
   ok('Aviso de "pedido aceito" chega', (meA.inbox || []).some(x => x.type === 'friend'));
 
-  const ps = await post('/u/post', u(B, { text: 'Publicação de teste no mural' }));
+  var ps = await post('/u/post', u(B, { text: 'Publicação de teste no mural' }));
   ok('Publicar no mural', ps.ok, ps.error);
   const tl = await post('/u/timeline', u(A));
   ok('Mural do amigo aparece', (tl.posts || []).some(x => x.text === 'Publicação de teste no mural'), tl.error);
@@ -70,6 +70,46 @@ try {
   const vp = await post('/u/vault-put', u(A, { data: JSON.stringify({ events: [{ id: 'e1', title: 'Culto', at: Date.now() }] }) }));
   const vg = await post('/u/vault-get', u(A));
   ok('Backup na nuvem (agenda/esboços)', vp.ok && String(vg.data).includes('Culto'), vp.error || vg.error);
+
+  // Segurança
+  const leak = await post('/u/i-whois', { uid: A.uid, device: B.key });
+  ok('Segurança: dados internos da conta não ficam expostos', leak.status === 404 && !leak.owner);
+  const gi2 = await post('/g/info', g(B, { code: cg.code }));
+  ok('Segurança: grupo não expõe a chave de quem criou', !gi2.info.owner && gi2.info.isOwner === false);
+  const dmJoin = await post('/g/join', { device: 'x'.repeat(32), uid: 'zzzzzzzzzz', name: 'Intruso', code: dm });
+  ok('Segurança: ninguém entra na conversa privada dos outros', dmJoin.status === 403);
+  const adm = await post('/u/admin-claim', u(A, { code: 'ERRADO' }));
+  ok('Segurança: painel do responsável pede o código certo', adm.status === 403);
+
+  // Denunciar e bloquear
+  const rp = await post('/u/report', u(A, { type: 'post', target: B.uid, targetName: B.name, post: ps.id || '', excerpt: 'teste', reason: 'Teste automático' }));
+  ok('Denunciar publicação', rp.ok, rp.error);
+  const bl = await post('/u/block', u(A, { to: B.uid }));
+  const tl2 = await post('/u/timeline', u(A));
+  const dmB = await post('/g/post', g(B, { code: dm, text: 'mensagem depois do bloqueio' }));
+  ok('Bloquear: some do mural e trava a conversa', bl.ok && !(tl2.posts || []).some(x => x.text === 'Publicação de teste no mural') && dmB.status === 403, dmB.error);
+  await post('/u/unblock', u(A, { to: B.uid }));
+  const dmB2 = await post('/g/post', g(B, { code: dm, text: 'voltou' }));
+  ok('Desbloquear libera a conversa', dmB2.ok, dmB2.error);
+
+  // Igreja
+  const ch = await post('/g/create', g(A, { kind: 'church', groupName: 'Igreja Teste', city: 'Campo Bom - RS' }));
+  ok('Criar página da igreja', ch.ok && ch.info.kind === 'church', ch.error);
+  const chj = await post('/g/join', g(B, { code: ch.code }));
+  const av = await post('/g/aviso', g(A, { code: ch.code, text: 'Aviso de teste' }));
+  const avB = await post('/g/aviso', g(B, { code: ch.code, text: 'membro tentando' }));
+  ok('Pastor manda aviso; membro não', chj.ok && av.ok && avB.status === 403, av.error);
+  const ev = await post('/g/event-add', g(A, { code: ch.code, title: 'Culto de teste', at: Date.now() + 864e5, place: 'Templo' }));
+  const chi = await post('/g/info', g(B, { code: ch.code }));
+  ok('Agenda da igreja chega para o membro', ev.ok && (chi.info.events || []).some(e => e.title === 'Culto de teste') && (chi.msgs || []).some(m => m.kind === 'aviso'), ev.error);
+
+  // Esqueci minha senha
+  const fg = await post('/a/forgot', { login: '@' + A.username });
+  ok('Esqueci minha senha responde', fg.ok, fg.error);
+
+  // Lumen monta o roteiro
+  const ol = await post('/ai/outline', { uid: A.uid, device: A.key, kind: 'Pregação', title: 'Cristo é o centro', refs: 'Colossenses 1:15-20' });
+  ok('Lumen monta o roteiro da pregação', !!ol.text && /##/.test(ol.text), ol.error || '');
 
   const st = await post('/status', { device: A.key });
   ok('Servidor de notificações respondendo', st.ok, st.error);

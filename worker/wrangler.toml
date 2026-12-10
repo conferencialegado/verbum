@@ -7,6 +7,7 @@ workers_dev = true
 binding = "AI"
 
 [vars]
+APP_URL = "https://conferencialegado.github.io/verbum/"
 VAPID_PUBLIC_KEY = "BCRnd6Ug5W_fQPPmGdFqfcVoK4DkdNq6jlLlkRgyODfuidJVYTA006xMteuRi5unpTDYEoVIlEa28TXuaQCov8Y"
 VAPID_SUBJECT = "https://conferencialegado.github.io/verbum/"
 # VAPID_PRIVATE_KEY fica como segredo (wrangler secret), nunca no repositório

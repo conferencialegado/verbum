@@ -186,6 +186,8 @@ export class Device extends DurableObject {
 const CODE_RE = /^[a-z0-9]{10}$/;
 const MAX_MSGS = 500;
 
+const pubInfo = (info, device) => info && ({ ...info, owner: undefined, isOwner: info.owner === device });
+
 export class Group extends DurableObject {
   async fetch(req) {
     if (req.headers.get('Upgrade') === 'websocket') {
@@ -205,18 +207,20 @@ export class Group extends DurableObject {
     if (action === 'create') {
       if (info) return json({ error: 'grupo já existe' }, 409);
       info = { name: str(payload.groupName, 60) || 'Grupo', created: Date.now(), owner: device, reading: null };
+      if (payload.kind === 'church') Object.assign(info, { kind: 'church', city: str(payload.city, 60), about: str(payload.about, 300), events: [] });
       await st.put({ info, members: { [device]: { ...me, joined: Date.now() } }, msgs: [], progress: {} });
-      return json({ ok: true, info });
+      return json({ ok: true, info: pubInfo(info, device) });
     }
     if (action === 'internal-create') {
       if (!info) {
         info = { name: str(payload.groupName, 60) || 'Conversa', kind: payload.kind === 'dm' ? 'dm' : 'group', created: Date.now(), owner: device, reading: null };
         await st.put({ info, members: payload.members || {}, msgs: [], progress: {} });
       }
-      return json({ ok: true, info });
+      return json({ ok: true, info: pubInfo(info, device) });
     }
     if (!info) return json({ error: 'grupo não encontrado' }, 404);
     const members = (await st.get('members')) || {};
+    if (action === 'i-lock') { info.locked = payload.lock ? payload.by : null; await st.put('info', info); return json({ ok: true }); }
     if (action === 'internal-add') {
       const added = [];
       for (const [d, m] of Object.entries(payload.members || {})) {
@@ -224,10 +228,11 @@ export class Group extends DurableObject {
       }
       await st.put('members', members);
       if (added.length) await this.addMsg({ kind: 'system', text: `${str(payload.by, 40)} adicionou ${added.join(', ')}`, device: payload.byDevice }, members, true, info);
-      return json({ ok: true, info });
+      return json({ ok: true, info: pubInfo(info, device) });
     }
 
     if (action === 'join') {
+      if (info.kind === 'dm' && !members[device]) return json({ error: 'conversa privada' }, 403);
       const isNew = !members[device];
       members[device] = { ...(members[device] || { joined: Date.now() }), ...me };
       await st.put('members', members);
@@ -244,13 +249,37 @@ export class Group extends DurableObject {
       const msgs = (await st.get('msgs')) || [];
       const since = Number(payload.since) || 0;
       return json({
-        ok: true, info,
+        ok: true, info: pubInfo(info, device),
         members: Object.entries(members).map(([d, m]) => ({ id: d.slice(0, 8), name: m.name, color: m.color, photo: m.photo || '', uid: m.uid || '', me: d === device })),
         progress: (await st.get('progress')) || {},
         msgs: msgs.filter(m => m.at > since).map(m => ({ ...m, mine: m.device === device, device: undefined })),
       });
     }
+    const isOwner = info.owner === device;
+    if (action === 'church-edit' || action === 'event-add' || action === 'event-del' || action === 'aviso') {
+      if (info.kind !== 'church' || !isOwner) return json({ error: 'Só o pastor responsável pela igreja pode fazer isso.' }, 403);
+      if (action === 'church-edit') { info.name = str(payload.groupName, 60) || info.name; info.city = str(payload.city, 60); info.about = str(payload.about, 300); }
+      if (action === 'event-add') {
+        const at = Number(payload.at);
+        if (!Number.isFinite(at)) return json({ error: 'data inválida' }, 400);
+        const ev = { id: randStr(8), title: str(payload.title, 80) || 'Evento', at, place: str(payload.place, 80), notes: str(payload.notes, 200) };
+        info.events = [...(info.events || []).filter(e => e.at > Date.now() - 864e5), ev].sort((a, b) => a.at - b.at).slice(-60);
+        await st.put('info', info);
+        await this.addMsg({ kind: 'aviso', text: `📅 Novo na agenda da igreja: ${ev.title} · ${new Date(at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${ev.place ? ` · ${ev.place}` : ''}`, device, name: me.name, color: me.color }, members, true, info);
+        return json({ ok: true, info: pubInfo(info, device) });
+      }
+      if (action === 'event-del') info.events = (info.events || []).filter(e => e.id !== payload.id);
+      if (action === 'aviso') {
+        const text = str(payload.text, 1500).trim();
+        if (!text) return json({ error: 'aviso vazio' }, 400);
+        await this.addMsg({ kind: 'aviso', text, device, name: me.name, color: me.color }, members, true, info);
+      }
+      await st.put('info', info);
+      return json({ ok: true, info: pubInfo(info, device) });
+    }
+    if (info.locked && action === 'post') return json({ error: 'Esta conversa está bloqueada.' }, 403);
     if (action === 'post') {
+      if (info.kind === 'church' && !isOwner && payload.kind === 'post') return json({ error: 'Só o pastor publica no mural da igreja.' }, 403);
       const kind = payload.kind === 'post' ? 'post' : 'chat';
       const text = str(payload.text, kind === 'post' ? 2000 : 1000).trim();
       if (!text) return json({ error: 'mensagem vazia' }, 400);
@@ -272,7 +301,7 @@ export class Group extends DurableObject {
             type: 'devo', text: `${me.name} convidou você para ler “${info.reading.title}” no grupo ${info.name}`, from: { name: me.name, color: me.color, photo: me.photo }, code, series: info.reading.series, day: info.reading.day,
           } }) }).catch(() => {}))));
       }
-      return json({ ok: true, info });
+      return json({ ok: true, info: pubInfo(info, device) });
     }
     if (action === 'done') {
       const progress = (await st.get('progress')) || {};
@@ -302,7 +331,7 @@ export class Group extends DurableObject {
     }
     if (!notify) return;
     info = info || (await st.get('info'));
-    const title = info.kind === 'dm' ? (msg.name || 'Verbum') : msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
+    const title = msg.kind === 'aviso' ? `⛪ ${info.name}` : info.kind === 'dm' ? (msg.name || 'Verbum') : msg.kind === 'post' ? `${msg.name || 'Alguém'} publicou no mural · ${info.name}` : msg.kind === 'system' ? info.name : `${msg.name} · ${info.name}`;
     const body = msg.text.replace(/\[\[LER:\w+\]\]\s*/, "").slice(0, 140);
     const others = Object.keys(members).filter(d => d !== m.device);
     this.ctx.waitUntil(Promise.all(others.map(d =>
@@ -338,7 +367,14 @@ export class User extends DurableObject {
     const profile = (await st.get('profile')) || null;
 
     // ---- chamadas internas (entre servidores)
-    if (action === 'i-whois') return json({ owner, profile });
+    if (action === 'i-whois') return json({ owner, profile, banned: !!(await st.get('banned')) });
+    if (action === 'i-blocked') return json({ blocked: (await st.get('blocked')) || {} });
+    if (action === 'i-ban') { await st.put('banned', !!payload.ban); return json({ ok: true }); }
+    if (action === 'i-delpost') {
+      const posts = ((await st.get('posts')) || []).filter(x => x.id !== payload.post);
+      await st.put('posts', posts);
+      return json({ ok: true });
+    }
     if (action === 'i-hasreq') return json({ has: !!((await st.get('requests')) || {})[payload.from] });
     if (action === 'i-acct') {
       const o = {};
@@ -426,6 +462,12 @@ export class User extends DurableObject {
     }
     if (!owner || owner !== payload.device) return json({ error: 'sem permissão' }, 403);
 
+    if (action === 'block' || action === 'unblock') {
+      const b = (await st.get('blocked')) || {};
+      if (action === 'block') b[payload.to] = Date.now(); else delete b[payload.to];
+      await st.put('blocked', b);
+      return json({ ok: true, blocked: b });
+    }
     if (action === 'acct-set') {
       for (const f of ['email', 'username', 'phone', 'city', 'state', 'church', 'role', 'address']) if (payload[f] !== undefined) await st.put(f, payload[f]);
       return json({ ok: true });
@@ -534,6 +576,20 @@ export class Auth extends DurableObject {
     const st = this.ctx.storage;
     const acc = await st.get('acc');
     if (action === 'lookup') return json({ uid: acc ? acc.uid : null });
+    if (action === 'ban-set') { if (acc) { acc.banned = !!payload.ban; await st.put('acc', acc); } return json({ ok: true }); }
+    if (action === 'rtok-set') {
+      if (!acc) return json({ ok: false });
+      acc.rtok = await hashPass(payload.token, acc.salt); acc.rexp = Date.now() + 45 * 60e3;
+      await st.put('acc', acc);
+      return json({ ok: true });
+    }
+    if (action === 'rtok-use') {
+      if (!acc || !acc.rtok || Date.now() > (acc.rexp || 0)) return json({ error: 'Este link expirou. Peça um novo em “Esqueci minha senha”.' }, 401);
+      if ((await hashPass(String(payload.token || ''), acc.salt)) !== acc.rtok) return json({ error: 'Link inválido. Peça um novo em “Esqueci minha senha”.' }, 401);
+      acc.salt = randStr(16); acc.hash = await hashPass(payload.password, acc.salt); delete acc.rtok; delete acc.rexp;
+      await st.put('acc', acc); await st.delete('fails');
+      return json({ ok: true, uid: acc.uid, key: acc.key });
+    }
     if (action === 'cm-get') return json({ text: (await st.get('cm')) || '' });
     if (action === 'cm-set') { await st.put('cm', String(payload.text || '').slice(0, 6000)); return json({ ok: true }); }
     if (action === 'idx-get') return json((await st.get('idx')) || {});
@@ -554,6 +610,36 @@ export class Auth extends DurableObject {
       if (payload.created) rec.created = Math.min(rec.created, payload.created);
       await st.put(k, rec);
       return json({ ok: true });
+    }
+    if (action === 'admins-get') return json({ admins: (await st.get('admins')) || [] });
+    if (action === 'admin-add') { const a = new Set((await st.get('admins')) || []); a.add(payload.uid); await st.put('admins', [...a].slice(0, 10)); return json({ ok: true }); }
+    if (action === 'rep-add') {
+      const id = `rep:${Date.now()}:${randStr(4)}`;
+      await st.put(id, { ...payload.rep, id, at: Date.now(), status: 'aberta' });
+      return json({ ok: true });
+    }
+    if (action === 'rep-list') {
+      const all = [...(await st.list({ prefix: 'rep:', reverse: true, limit: 300 })).values()];
+      return json({ reports: all });
+    }
+    if (action === 'rep-set') {
+      const r = await st.get(String(payload.id || ''));
+      if (r) { r.status = str(payload.status, 20); r.by = payload.by; r.done = Date.now(); await st.put(r.id, r); }
+      return json({ ok: true });
+    }
+    if (action === 'err-add') {
+      await st.put(`err:${Date.now()}:${randStr(4)}`, payload.e);
+      const old = await st.list({ prefix: 'err:', limit: 50 });
+      const n = (await st.list({ prefix: 'err:' })).size;
+      if (n > 400) await st.delete([...old.keys()]);
+      return json({ ok: true });
+    }
+    if (action === 'err-list') return json({ errors: [...(await st.list({ prefix: 'err:', reverse: true, limit: 200 })).entries()].map(([k, v]) => ({ at: +k.split(':')[1], ...v })) });
+    if (action === 'reg-ban') {
+      const k = `acc:${payload.uid}`;
+      const r = await st.get(k);
+      if (r) { r.banned = !!payload.ban; await st.put(k, r); }
+      return json({ ok: true, email: r ? r.email : '' });
     }
     if (action === 'reg-search') {
       const q = String(payload.q || '').toLowerCase().replace(/^@/, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -610,6 +696,7 @@ export class Auth extends DurableObject {
     }
     if (action === 'login') {
       if (!acc) return json({ error: 'E-mail ou senha incorretos.' }, 401);
+      if (acc.banned) return json({ error: 'Esta conta foi suspensa pela equipe do Verbum.' }, 403);
       const fails = ((await st.get('fails')) || []).filter(t => t > Date.now() - 15 * 60e3);
       if (fails.length >= 8) return json({ error: 'Muitas tentativas. Espere 15 minutos.' }, 429);
       if ((await hashPass(payload.password, acc.salt)) !== acc.hash) {
@@ -658,6 +745,28 @@ async function authRoute(req, env, url) {
     login = ix.login;
   }
   if (!LOGIN_RE.test(login)) return json({ error: 'Digite um e-mail válido.' }, 400);
+  if (action === 'forgot') {
+    // Sempre a mesma resposta, para não revelar quem tem conta
+    if (!env.BREVO_API_KEY || !env.MAIL_FROM) return json({ ok: true, email: false });
+    const ip = env.AUTH.get(env.AUTH.idFromName(`mail:${req.headers.get('CF-Connecting-IP') || 'local'}`));
+    if ((await callDO(ip, 'rate', {})).n > 10) return json({ ok: true, email: true });
+    const auth = env.AUTH.get(env.AUTH.idFromName(login));
+    const token = randStr(32);
+    const set = await callDO(auth, 'rtok-set', { token });
+    if (set.ok) {
+      const link = `${env.APP_URL || 'https://conferencialegado.github.io/verbum/'}#nova-senha=${token}&e=${encodeURIComponent(login)}`;
+      const html = `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#111">
+        <h2 style="font-family:Georgia,serif;font-weight:400">Criar nova senha do Verbum</h2>
+        <p>Recebemos um pedido para criar uma nova senha para a sua conta.</p>
+        <p><a href="${link}" style="display:inline-block;background:#f97316;color:#fff;padding:14px 22px;border-radius:10px;text-decoration:none;font-weight:bold">Criar nova senha</a></p>
+        <p style="color:#666;font-size:13px">O link vale por 45 minutos. Se não foi você, ignore este e-mail: sua senha continua a mesma.</p></div>`;
+      try {
+        await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': env.BREVO_API_KEY, 'Content-Type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ sender: { name: 'Verbum', email: env.MAIL_FROM }, to: [{ email: login }], subject: 'Criar nova senha do Verbum', htmlContent: html }) });
+      } catch { /* ok */ }
+    }
+    return json({ ok: true, email: true });
+  }
   const password = String(payload.password || '');
   if (password.length < 6 || password.length > 200) return json({ error: 'A senha precisa ter pelo menos 6 caracteres.' }, 400);
   const auth = env.AUTH.get(env.AUTH.idFromName(login));
@@ -666,6 +775,10 @@ async function authRoute(req, env, url) {
   if (action === 'signup' || action === 'reset') {
     const r = await callDO(ipStub, 'rate-peek', {});
     if (r.n >= 40) return json({ error: 'Muitas contas criadas a partir desta internet agora. Tente de novo em alguns minutos.' }, 429);
+  }
+  if (action === 'reset-link') {
+    const out = await callDO(auth, 'rtok-use', { token: payload.token, password });
+    return json(out, out.error ? 401 : 200);
   }
   if (action === 'reset') {
     const out = await callDO(auth, 'reset', { code: payload.code, password });
@@ -840,6 +953,38 @@ Seja fiel ao texto e à interpretação cristã histórica; quando houver interp
       return json({ error: /limit|quota|429|neuron/i.test(String(err)) ? 'O limite gratuito de IA de hoje acabou. Amanhã os comentários voltam.' : 'Não consegui gerar o comentário agora.' }, 503);
     }
   }
+  if (url.pathname === '/ai/outline' && req.method === 'POST') {
+    // Lumen sugere o roteiro de um esboço (pregação, estudo ou devocional)
+    let p;
+    try { p = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+    const auth = await aiAuth(env, p.uid, p.device);
+    if (auth.error) return json({ error: auth.error }, auth.status);
+    const kind = ['Pregação', 'Estudo Bíblico', 'Devocional'].includes(p.kind) ? p.kind : 'Pregação';
+    const shape = kind === 'Pregação'
+      ? 'Introdução, três pontos de desenvolvimento, aplicação e conclusão com apelo. Nas linhas de título use as partes "Introdução", "Desenvolvimento", "Aplicação" e "Conclusão".'
+      : kind === 'Estudo Bíblico' ? 'Contexto, Observação, Interpretação, Aplicação e 3 Perguntas para o grupo.' : 'Leitura, O que o texto diz, O que Deus está falando comigo, Oração e Para viver hoje.';
+    const prompt = `Monte o roteiro de um(a) ${kind} em português do Brasil.
+Título: ${str(p.title, 120) || '(sugira um)'}
+Texto bíblico: ${str(p.refs, 200) || '(sugira um texto adequado ao título)'}
+${p.notes ? `Ideia do pastor: ${str(p.notes, 400)}` : ''}
+Estrutura: ${shape}
+Formato OBRIGATÓRIO, sem nada antes ou depois:
+TITULO: <título curto>
+SUBTITULO: <uma frase>
+REFERENCIAS: <referências bíblicas separadas por ;>
+## <Parte> · <título da seção>
+<2 a 4 frases com a ideia, citando versículos (livro cap:vers) quando ajudar>
+(repita ## para cada seção)
+Seja fiel ao texto bíblico, pastoral e prático. Não invente citações de autores.`;
+    try {
+      const out = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: 'Você é um pastor e professor de homilética experiente. Responde sempre em português do Brasil, seguindo exatamente o formato pedido.' }, { role: 'user', content: prompt }], max_tokens: 1100, temperature: 0.5 });
+      const text = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').trim();
+      if (!text) return json({ error: 'Não consegui montar o esboço agora.' }, 503);
+      return json({ ok: true, text });
+    } catch (err) {
+      return json({ error: /limit|quota|429|neuron/i.test(String(err)) ? 'O limite gratuito de IA de hoje acabou. Amanhã o Lumen volta.' : 'Não consegui montar o esboço agora.' }, 503);
+    }
+  }
   if (url.pathname === '/ai/listen' && req.method === 'POST') {
     const auth = await aiAuth(env, url.searchParams.get('uid'), url.searchParams.get('device'));
     if (auth.error) return json({ error: auth.error }, auth.status);
@@ -870,6 +1015,7 @@ async function userRoute(req, env, url) {
   let payload;
   try { payload = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
   const action = url.pathname.slice(3);
+  if (action.startsWith('i-')) return json({ error: 'não encontrado' }, 404);
   const uid = String(payload.uid || '');
   if (!UID_RE.test(uid)) return json({ error: 'usuário inválido' }, 400);
   const me = userStub(env, uid);
@@ -878,6 +1024,65 @@ async function userRoute(req, env, url) {
   if (!DEVICE_RE.test(String(payload.device || ''))) return json({ error: 'aparelho inválido' }, 400);
   const mine = await callDO(me, 'i-whois', {});
   const isOwner = mine.owner === payload.device;
+  if (isOwner && mine.banned) return json({ error: 'Esta conta foi suspensa pela equipe do Verbum.' }, 403);
+  const ADMIN_ACTIONS = ['admin-stats', 'admin-users', 'admin-reports', 'admin-report-set', 'admin-delpost', 'admin-ban', 'admin-errors'];
+  if (['report', 'block', 'unblock', 'admin-claim', ...ADMIN_ACTIONS].includes(action)) {
+    if (!isOwner) return json({ error: 'sem permissão' }, 403);
+    if (action === 'report') {
+      const rep = { by: uid, byName: mine.profile ? mine.profile.name : '', type: str(payload.type, 10), target: str(payload.target, 10), targetName: str(payload.targetName, 40),
+        post: str(payload.post, 40), code: str(payload.code, 10), excerpt: str(payload.excerpt, 300), reason: str(payload.reason, 300) };
+      await callDO(regStub(env), 'rep-add', { rep });
+      return json({ ok: true });
+    }
+    if (action === 'block' || action === 'unblock') {
+      const to = String(payload.to || '');
+      if (!UID_RE.test(to) || to === uid) return json({ error: 'inválido' }, 400);
+      const out = await callDO(me, action, { device: payload.device, to });
+      const meData = await callDO(me, 'me', { device: payload.device });
+      const dm = Object.entries(meData.chats || {}).find(([, c]) => c.kind === 'dm' && c.uid === to);
+      if (dm) await callDO(env.GROUP.get(env.GROUP.idFromName(dm[0])), 'i-lock', { lock: action === 'block', by: uid });
+      return json(out);
+    }
+    if (action === 'admin-claim') {
+      const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.VAPID_PRIVATE_KEY || ''), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+      const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode('verbum-admin-claim')));
+      const code = [...sig.slice(0, 6)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      if (!env.VAPID_PRIVATE_KEY || String(payload.code || '').toUpperCase().replace(/[^0-9A-F]/g, '') !== code) return json({ error: 'Código incorreto.' }, 403);
+      await callDO(regStub(env), 'admin-add', { uid });
+      return json({ ok: true, admin: true });
+    }
+    const admins = (await callDO(regStub(env), 'admins-get', {})).admins || [];
+    if (!admins.includes(uid)) return json({ error: 'Somente o responsável pelo Verbum.' }, 403);
+    const reg = regStub(env);
+    if (action === 'admin-stats' || action === 'admin-users') {
+      const users = (await callDO(reg, 'reg-list', {})).users || [];
+      if (action === 'admin-users') return json({ ok: true, users });
+      const now = Date.now(), d7 = now - 7 * 864e5, d1 = now - 864e5;
+      const reps = (await callDO(reg, 'rep-list', {})).reports || [];
+      const errs = (await callDO(reg, 'err-list', {})).errors || [];
+      const byState = {};
+      users.forEach(u => { if (u.state) byState[u.state] = (byState[u.state] || 0) + 1; });
+      return json({ ok: true, total: users.length, new7: users.filter(u => (u.created || 0) > d7).length, active1: users.filter(u => (u.seen || 0) > d1).length,
+        active7: users.filter(u => (u.seen || 0) > d7).length, incomplete: users.filter(u => !u.phone || !u.city).length, banned: users.filter(u => u.banned).length,
+        reportsOpen: reps.filter(r => r.status === 'aberta').length, errors24: errs.filter(e => e.at > d1).length, byState,
+        days: Array.from({ length: 14 }, (_, i) => { const a = now - (13 - i) * 864e5; const st0 = new Date(a); st0.setHours(0, 0, 0, 0); const s0 = +st0, s1 = s0 + 864e5; return { day: s0, n: users.filter(u => u.created >= s0 && u.created < s1).length }; }) });
+    }
+    if (action === 'admin-reports') return json({ ok: true, reports: (await callDO(reg, 'rep-list', {})).reports || [] });
+    if (action === 'admin-report-set') return json(await callDO(reg, 'rep-set', { id: payload.id, status: payload.status, by: uid }));
+    if (action === 'admin-delpost') {
+      if (!UID_RE.test(String(payload.owner || ''))) return json({ error: 'inválido' }, 400);
+      return json(await callDO(userStub(env, payload.owner), 'i-delpost', { post: String(payload.post || '') }));
+    }
+    if (action === 'admin-ban') {
+      const t = String(payload.to || '');
+      if (!UID_RE.test(t) || admins.includes(t)) return json({ error: 'inválido' }, 400);
+      const r = await callDO(reg, 'reg-ban', { uid: t, ban: !!payload.ban });
+      await callDO(userStub(env, t), 'i-ban', { ban: !!payload.ban });
+      if (r.email) await callDO(env.AUTH.get(env.AUTH.idFromName(r.email)), 'ban-set', { ban: !!payload.ban });
+      return json({ ok: true });
+    }
+    if (action === 'admin-errors') return json({ ok: true, errors: (await callDO(reg, 'err-list', {})).errors || [] });
+  }
 
   if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone', 'reg-sync', 'username', 'search', 'user', 'complete'].includes(action)) {
     if (!isOwner) return json({ error: 'sem permissão' }, 403);
@@ -919,6 +1124,8 @@ async function userRoute(req, env, url) {
   }
   if (action === 'search') {
     const out = await callDO(regStub(env), 'reg-search', { q: payload.q, me: uid });
+    const blocked = (await callDO(me, 'i-blocked', {})).blocked || {};
+    out.users = (out.users || []).filter(u => !blocked[u.uid]);
     const users = await Promise.all((out.users || []).map(async u => {
       const d = await callDO(userStub(env, u.uid), 'i-friends', {});
       return d.profile && d.discover ? { ...u, name: d.profile.name, color: d.profile.color, photo: d.profile.photo || '' } : null;
@@ -941,11 +1148,12 @@ async function userRoute(req, env, url) {
     ]);
     if (!info.profile) return json({ error: 'Usuário não encontrado.' }, 404);
     const friend = !!(meData.friends || {})[tid];
+    const iBlocked = !!(((await callDO(me, 'i-blocked', {})).blocked || {})[tid]);
     const incoming = !!(meData.requests || {})[tid];
     const dm = Object.entries(meData.chats || {}).find(([, c]) => c.kind === 'dm' && c.uid === tid);
     const mutual = Object.keys(info.friends || {}).filter(f => (meData.friends || {})[f]).map(f => info.friends[f].name);
     return json({
-      ok: true, me: tid === uid,
+      ok: true, me: tid === uid, blocked: iBlocked,
       user: { uid: tid, username: acct.username, name: info.profile.name, color: info.profile.color, photo: info.profile.photo || '', bio: info.profile.bio || '' },
       stats: { friends: Object.keys(info.friends || {}).length, posts: (posts.posts || []).length },
       relation: tid === uid ? 'me' : friend ? 'friend' : incoming ? 'incoming' : sent.has ? 'sent' : 'none',
@@ -966,7 +1174,8 @@ async function userRoute(req, env, url) {
       if (look.uid === uid) { email = login; await callDO(me, 'acct-set', { device: payload.device, email }); }
     }
     await callDO(regStub(env), 'reg-put', { uid, email, username: acct.username, phone: acct.phone, name: mine.profile ? mine.profile.name : '' });
-    return json({ ok: true, account: { ...acct, email } });
+    const admins = (await callDO(regStub(env), 'admins-get', {})).admins || [];
+    return json({ ok: true, account: { ...acct, email }, admin: admins.includes(uid) });
   }
   if (action === 'username') {
     const username = String(payload.username || '').trim().toLowerCase().replace(/^@/, '');
@@ -1048,6 +1257,7 @@ async function userRoute(req, env, url) {
     if (look.uid === uid) return json({ error: 'Este é o seu e-mail.' }, 400);
     const fr = await callDO(userStub(env, look.uid), 'i-whois', {});
     if (!fr.owner) return json({ error: 'Esta pessoa não usa mais o Verbum.' }, 404);
+    if (((await callDO(userStub(env, look.uid), 'i-blocked', {})).blocked || {})[uid]) return json({ ok: true, name: fr.profile.name });
     const out = await callDO(userStub(env, look.uid), 'i-request', { from: { uid, ...mine.profile } });
     if (!out.already) {
       await callDO(userStub(env, look.uid), 'i-inbox', { type: 'request', text: `${mine.profile.name} quer ser seu amigo`, from: { uid, ...mine.profile } });
@@ -1068,7 +1278,8 @@ async function userRoute(req, env, url) {
   }
   if (action === 'timeline') {
     const meData = await callDO(me, 'me', { device: payload.device });
-    const ids = [uid, ...Object.keys(meData.friends || {})].slice(0, 45);
+    const blocked = (await callDO(me, 'i-blocked', {})).blocked || {};
+    const ids = [uid, ...Object.keys(meData.friends || {}).filter(f => !blocked[f])].slice(0, 45);
     const lists = await Promise.all(ids.map(async id => {
       const d = await callDO(userStub(env, id), 'i-posts', {});
       return (d.posts || []).map(p => ({
@@ -1116,6 +1327,13 @@ export default {
       if (!env.VAPID_PRIVATE_KEY || auth !== `Bearer ${await adminToken(env)}`) return json({ error: 'sem permissão' }, 403);
       return json(await callDO(regStub(env), 'reg-list', {}));
     }
+    if (url.pathname === '/log' && req.method === 'POST') {
+      const ip = env.AUTH.get(env.AUTH.idFromName(`log:${req.headers.get('CF-Connecting-IP') || 'local'}`));
+      if ((await callDO(ip, 'rate', {})).n > 30) return json({ ok: true });
+      let e; try { e = await req.json(); } catch { return json({ ok: true }); }
+      await callDO(regStub(env), 'err-add', { e: { msg: str(e.msg, 300), where: str(e.where, 200), ua: str(req.headers.get('User-Agent'), 160), uid: str(e.uid, 10), v: str(e.v, 20) } });
+      return json({ ok: true });
+    }
     if (url.pathname.startsWith('/u/')) return userRoute(req, env, url);
     if (url.pathname.startsWith('/ai/')) return aiRoute(req, env, url);
     if (req.method === 'POST' && url.pathname.startsWith('/a/')) return authRoute(req, env, url);
@@ -1135,7 +1353,7 @@ export default {
         code = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => abc[b % abc.length]).join('');
       }
       if (!CODE_RE.test(code)) return json({ error: 'convite inválido' }, 400);
-      if (!['create', 'join', 'info', 'post', 'reading', 'done', 'leave'].includes(gAction)) return json({ error: 'não encontrado' }, 404);
+      if (!['create', 'join', 'info', 'post', 'reading', 'done', 'leave', 'church-edit', 'event-add', 'event-del', 'aviso'].includes(gAction)) return json({ error: 'não encontrado' }, 404);
       const stub = env.GROUP.get(env.GROUP.idFromName(code));
       const res = await stub.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: gAction, payload }) });
       if (gAction === 'create' && res.ok) {

@@ -83,6 +83,30 @@ function gateHtml() {
       </form>
     </div>`;
   }
+  if (AS.mode === 'forgot') return `
+    <div class="au-card">
+      <button class="au-back" data-au="to-login" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>Esqueci minha senha</h1>
+      ${AS.sent ? `<p>Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Confira sua caixa de entrada e o spam.</p>
+        <button class="au-primary" data-au="to-login">Voltar para Entrar</button>`
+      : `<p>Digite seu e-mail ou @usuário. Vamos enviar um link para você criar uma nova senha.</p>
+      <form id="au-form" novalidate>
+        <label>E-mail ou nome de usuário<input id="au-login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="voce@email.com ou @usuario" value="${esc(AS.login || '')}"></label>
+        ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
+        <button class="au-primary" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Enviando…' : 'Enviar link'}</button>
+      </form>`}
+      <button class="au-switch" data-au="to-code">Tenho o <b>código de recuperação</b></button>
+    </div>`;
+  if (AS.mode === 'newpass') return `
+    <div class="au-card">
+      <h1>Criar nova senha</h1>
+      <p>Para a conta ${esc(AS.login || '')}.</p>
+      <form id="au-form" novalidate>
+        <label>Nova senha<span class="au-pw"><input id="au-pass" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres"><button type="button" data-au="eye" aria-label="Mostrar senha">Mostrar</button></span></label>
+        ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
+        <button class="au-primary" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Salvando…' : 'Salvar e entrar'}</button>
+      </form>
+    </div>`;
   if (AS.mode === 'reset') return `
     <div class="au-card">
       <h1>Criar nova senha</h1>
@@ -139,7 +163,8 @@ gate.addEventListener('click', async e => {
   if (a === 'switch' || a === 'to-signup') { AS.mode = 'signup'; AS.err = ''; AS.errLogin = false; showGate(); }
   else if (a === 'to-welcome') { AS.mode = 'welcome'; AS.err = ''; AS.errLogin = false; showGate(); }
   else if (a === 'eye') { const i = document.getElementById('au-pass'); i.type = i.type === 'password' ? 'text' : 'password'; }
-  else if (a === 'forgot') { AS.mode = 'reset'; AS.err = ''; showGate(); }
+  else if (a === 'forgot') { AS.mode = 'forgot'; AS.sent = false; AS.err = ''; showGate(); }
+  else if (a === 'to-code') { AS.mode = 'reset'; AS.err = ''; showGate(); }
   else if (a === 'to-login') { AS.mode = 'login'; AS.err = ''; AS.errLogin = false; showGate(); }
   else if (a === 'privacy') openPrivacy();
   else if (a === 'code-copy') { b.textContent = (await copyText(fmtCode(AS.code))) ? 'Copiado ✓' : 'Anote o código acima'; }
@@ -169,6 +194,19 @@ gate.addEventListener('input', e => {
 });
 gate.addEventListener('submit', async e => {
   e.preventDefault();
+  if (AS.mode === 'forgot') {
+    const login = document.getElementById('au-login').value.trim().replace(/^@/, '');
+    AS.login = login;
+    if (!login) { AS.err = 'Digite seu e-mail ou @usuário.'; showGate(); return; }
+    AS.busy = true; AS.err = ''; showGate();
+    try {
+      const o = G.base() === 'demo:' ? { email: true } : await AUTH.call('forgot', { login });
+      AS.busy = false;
+      if (o.email) AS.sent = true; else { AS.mode = 'reset'; AS.err = 'O envio por e-mail ainda não está ativo. Use o código de recuperação.'; }
+    } catch (err) { AS.busy = false; AS.err = /fetch|network|load failed/i.test(err.message) ? 'Sem conexão. Tente de novo.' : err.message; }
+    showGate();
+    return;
+  }
   if (AS.mode === 'complete') {
     const g = id => ((document.getElementById(id) || {}).value || '').trim();
     const f = AS.cf = { name: g('cf-name'), phone: g('cf-phone'), city: g('cf-city'), state: g('cf-state'), church: g('cf-church'), role: g('cf-role'), address: g('cf-address') };
@@ -188,7 +226,7 @@ gate.addEventListener('submit', async e => {
     } catch (err) { AS.busy = false; AS.err = err.message; showGate(); }
     return;
   }
-  const login = document.getElementById('au-login').value.trim();
+  const login = AS.mode === 'newpass' ? AS.login : document.getElementById('au-login').value.trim();
   const password = document.getElementById('au-pass').value;
   const nameEl = document.getElementById('au-name');
   const name = nameEl ? nameEl.value.trim() : '';
@@ -208,6 +246,8 @@ gate.addEventListener('submit', async e => {
       ? await AUTH.call('signup', { login, password, username: user, color: p.color, uid: (data.account || {}).uid, device: G.device() })
       : AS.mode === 'reset'
         ? await AUTH.call('reset', { login, password, code: codeEl ? codeEl.value : '' })
+        : AS.mode === 'newpass'
+        ? await AUTH.call('reset-link', { login, password, token: AS.token })
         : await AUTH.call('login', { login, password });
     // Outra pessoa entrando neste aparelho: não mistura os dados pessoais
     if (AS.mode !== 'signup' && data._cloud && data._cloud.uid && data._cloud.uid !== out.uid) await cloudLogout();
@@ -473,9 +513,10 @@ function regSync() {
   if (!AUTH.logged() || G.base() === 'demo:') return;
   const day = new Date().toISOString().slice(0, 10);
   const acc = data.account;
-  if (acc.regDay === day && acc.username && acc.phone && acc.city) return;
+  if (acc.regDay === day && acc.username && acc.phone && acc.city && !acc.checkAdmin) return;
   U.call('reg-sync', { login: acc.login }).then(o => {
     acc.regDay = day;
+    acc.admin = !!o.admin;
     if (o.account) { acc.username = o.account.username || ''; acc.phone = o.account.phone || ''; if (o.account.email) acc.login = o.account.email; Object.assign(acc, { church: o.account.church || '', role: o.account.role || '', address: o.account.address || '' }); }
     save();
     // Contas antigas: pede @usuário e celular uma vez
@@ -492,6 +533,11 @@ setInterval(() => { if (AUTH.logged() && !document.hidden) U.sync().then(() => {
 // Início: exige conta (cada pessoa com seu login e senha)
 const _renderAuth = render;
 render = function () { _renderAuth(); topAvatar(); };
-if (!AUTH.logged()) { AS.mode = 'welcome'; showGate(); }
+const resetHash = location.hash.match(/^#nova-senha=([A-Za-z0-9]+)&e=([^&]+)/);
+if (resetHash) {
+  AS.mode = 'newpass'; AS.token = resetHash[1]; AS.login = decodeURIComponent(resetHash[2]);
+  history.replaceState(null, '', location.pathname);
+  showGate();
+} else if (!AUTH.logged()) { AS.mode = 'welcome'; showGate(); }
 else U.sync().then(() => { updateBadge(); render(); }).catch(() => {});
 render();

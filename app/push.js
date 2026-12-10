@@ -97,7 +97,7 @@
     if (!active() || !PUSH_URL) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
-      const items = buildItems();
+      const items = buildItems().concat(typeof window.extraPushItems === 'function' ? window.extraPushItems() : []).slice(0, 190);
       const sig = JSON.stringify(items);
       if (sig === lastSent) return;
       try {
@@ -223,7 +223,7 @@
     if (!box) return;
     try {
       clearTimeout(syncTimer);
-      await call('sync', { items: buildItems() });
+      await call('sync', { items: buildItems().concat(typeof window.extraPushItems === 'function' ? window.extraPushItems() : []).slice(0, 190) });
       lastSent = JSON.stringify(buildItems());
       const st = await call('status', {});
       if (!st.hasSub) { ls.del(K.on); render('A inscrição deste aparelho expirou. Ative as notificações de novo.'); return; }

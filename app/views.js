@@ -279,7 +279,7 @@ function communityView() {
   if (state.devoEdit) return devoEditor();
   if (state.groupOpen) return groupView();
   if (state.planOpen) return `<div class="pv-pad">${plansView()}</div>`;
-  const tab = state.comTab === 'groups' || state.comTab === 'feed' ? state.comTab : 'devos';
+  const tab = ['groups', 'feed', 'plans', 'church'].includes(state.comTab) ? state.comTab : 'devos';
   const totalUnread = (data.groups || []).reduce((n, g) => n + G.unread(g.code), 0);
   return `
     <div class="pv-head">
@@ -287,10 +287,12 @@ function communityView() {
     </div>
     <div class="pv-tabs">
       <button class="${tab === 'devos' ? 'on' : ''}" data-action="com-go" data-value="devos">Devocionais</button>
+      <button class="${tab === 'plans' ? 'on' : ''}" data-action="com-go" data-value="plans">Planos</button>
+      <button class="${tab === 'church' ? 'on' : ''}" data-action="com-go" data-value="church">Igreja</button>
       <button class="${tab === 'groups' ? 'on' : ''}" data-action="com-go" data-value="groups">Conversas${totalUnread ? ` <i>${totalUnread}</i>` : ''}</button>
       <button class="${tab === 'feed' ? 'on' : ''}" data-action="com-go" data-value="feed">Mural</button>
     </div>
-    ${tab === 'devos' ? devosHome() : tab === 'groups' ? groupsHome() : feedView()}
+    ${tab === 'devos' ? devosHome() : tab === 'groups' ? groupsHome() : tab === 'plans' ? plansHome() : tab === 'church' ? churchHome() : feedView()}
   `;
 }
 

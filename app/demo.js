@@ -171,6 +171,17 @@
           stats: { friends: 12 + x.name.length % 30, posts: posts.length || 3 }, relation: friend ? 'friend' : D.requests[x.uid] ? 'incoming' : SENT[x.uid] ? 'sent' : 'none',
           dm: dm ? dm[0] : null, mutual: x.mutual || ['Pr. João Lima'], mutualCount: x.mutualCount || 1, posts: friend ? posts : [] };
       }
+      if (action === 'report' || action === 'block' || action === 'unblock') return { ok: true };
+      if (action === 'admin-claim') return { ok: true, admin: true };
+      if (action.startsWith('admin-')) {
+        const ppl = [['Pr. Wesley Santos', 'prwesley', 'Campo Bom', 'RS', 'Mevam Campo Bom'], ['Pr. João Lima', 'joao.lima', 'Porto Alegre', 'RS', 'Igreja Central'], ['Pra. Ana Souza', 'ana.souza', 'Curitiba', 'PR', 'Comunidade da Graça'], ['Pr. Marcos Vieira', 'marcos.vieira', 'São Paulo', 'SP', 'Igreja Esperança'], ['Lucas Ferreira', 'lucas.f', 'Novo Hamburgo', 'RS', 'Mevam Campo Bom']]
+          .map(([name, username, city, state, church], i) => ({ uid: `u${i}`, name, username, email: `${username}@exemplo.com`, phone: `5199999000${i}`, city, state, church, role: i ? 'Pastor(a)' : 'Pastor(a)', created: Date.now() - i * 2.3 * 864e5, seen: Date.now() - i * 3600e3 }));
+        if (action === 'admin-users') return { ok: true, users: ppl };
+        if (action === 'admin-stats') return { ok: true, total: 5, new7: 4, active1: 3, active7: 5, incomplete: 0, banned: 0, reportsOpen: 1, errors24: 0, byState: { RS: 3, PR: 1, SP: 1 }, days: Array.from({ length: 14 }, (_, i) => ({ day: Date.now() - (13 - i) * 864e5, n: [0, 0, 1, 0, 2, 1, 0, 3, 1, 0, 2, 4, 1, 2][i] })) };
+        if (action === 'admin-reports') return { ok: true, reports: [{ id: 'r1', type: 'post', targetName: 'Conta de teste', target: 'u9', post: 'p1', excerpt: 'Exemplo de publicação denunciada', reason: 'Spam ou propaganda', byName: 'Pra. Ana Souza', at: Date.now() - 3600e3, status: 'aberta' }] };
+        if (action === 'admin-errors') return { ok: true, errors: [] };
+        return { ok: true };
+      }
       if (action === 'complete') return { ok: true, name: p.name, account: { phone: String(p.phone).replace(/\D/g, ''), city: p.city, state: p.state, church: p.church, role: p.role, address: p.address } };
       if (action === 'reg-sync') return { ok: true, account: {} };
       if (action === 'username') return { ok: true, username: p.username };
@@ -251,7 +262,7 @@
       const code = p.code;
       if (action === 'create') {
         const c = `g${Date.now().toString(36)}`.slice(0, 10).padEnd(10, 'x');
-        D.groups[c] = { info: { name: p.groupName, kind: 'group' }, members: ['me'], msgs: [], progress: {} };
+        D.groups[c] = { info: { name: p.groupName, kind: p.kind === 'church' ? 'church' : 'group', city: p.city || '', about: p.about || '', events: [], isOwner: true }, members: p.kind === 'church' ? ['me', 'joao000001', 'ana0000002', 'marcos0003'] : ['me'], msgs: [], progress: {} };
         persist();
         return { ok: true, code: c, info: D.groups[c].info };
       }
@@ -259,6 +270,15 @@
       if (!g) throw Object.assign(new Error('grupo não encontrado'), { status: 404 });
       if (action === 'info') return groupInfo(code, p.since);
       if (action === 'join') return { ok: true };
+      if (action === 'aviso' || action === 'event-add' || action === 'event-del' || action === 'church-edit') {
+        const info = g.info;
+        if (action === 'aviso') g.msgs.push(msg(`a${Date.now()}`, 'me', p.text, Date.now(), 'aviso'));
+        if (action === 'event-add') { const ev = { id: `e${Date.now()}`, title: p.title, at: Number(p.at), place: p.place || '', notes: p.notes || '' }; info.events = [...(info.events || []), ev].sort((a, b) => a.at - b.at); g.msgs.push(msg(`a${Date.now()}`, 'me', `📅 Novo na agenda da igreja: ${ev.title}`, Date.now(), 'aviso')); }
+        if (action === 'event-del') info.events = (info.events || []).filter(e => e.id !== p.id);
+        if (action === 'church-edit') Object.assign(info, { name: p.groupName || info.name, city: p.city, about: p.about });
+        persist();
+        return { ok: true, info };
+      }
       if (action === 'post') {
         g.msgs.push(msg(`m${Date.now()}`, 'me', p.text, Date.now(), p.kind || 'chat'));
         persist();

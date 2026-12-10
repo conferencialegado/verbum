@@ -64,6 +64,8 @@ outlinesView = function () {
           <label>Referências bíblicas<input id="olf-refs" placeholder="Ex.: Colossenses 1:15-20; João 1:1-3" autocomplete="off"></label>
           <div class="ol-sec">Vai começar com: ${k.sec.map(x => esc(x.replace(/ · $/, ''))).join(' → ')}</div>
           <div class="pv-row"><button class="pv-btn ghost" data-action="olf-cancel">Cancelar</button><button class="pv-btn accent" data-action="olf-create">Criar e abrir</button></div>
+          <button class="ol-ai" data-action="olf-ai" ${OL.ai ? 'disabled' : ''}><span class="lm-orb sm ${OL.ai ? 'live' : ''}"></span>${OL.ai ? 'O Lumen está montando o roteiro…' : '✨ Pedir ao Lumen para montar o roteiro'}</button>
+          ${OL.aiErr ? `<p class="bx-err">${esc(OL.aiErr)}</p>` : ''}
         </div>`; })()
         : ff === 'all'
           ? `<div class="ol-create">${Object.keys(KINDS).filter(f => data.folders.includes(f)).map(f => `<button style="--c:${folderLook(f).c}" data-action="olf-open" data-f="${esc(f)}"><span>${KINDS[f].e}</span><b>＋ ${esc(f)}</b></button>`).join('')}</div>`
@@ -109,7 +111,44 @@ outlinesView = function () {
 };
 
 actions['olf-open'] = el => { OL.form = el.dataset.f; render(); setTimeout(() => { const i = document.getElementById('olf-title'); if (i) i.focus(); }, 50); };
-actions['olf-cancel'] = () => { OL.form = null; render(); };
+actions['olf-cancel'] = () => { OL.form = null; OL.aiErr = ''; render(); };
+// Lumen monta o roteiro: título, subtítulo, referências e seções com o conteúdo
+actions['olf-ai'] = async () => {
+  const f = { title: document.getElementById('olf-title').value.trim(), sub: document.getElementById('olf-sub').value.trim(), refs: document.getElementById('olf-refs').value.trim() };
+  if (!f.title && !f.refs) { OL.aiErr = 'Escreva pelo menos o título ou o texto bíblico.'; render(); return; }
+  const folder = OL.form;
+  OL.ai = true; OL.aiErr = ''; OL.keep = f; render();
+  let text = '';
+  try {
+    if (G.base() && G.base() !== 'demo:' && AUTH.logged()) {
+      const res = await fetch(`${G.base()}/ai/outline`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uid: data.account.uid, device: G.device(), kind: KINDS[folder] ? folder : 'Pregação', title: f.title, refs: f.refs, notes: f.sub }) });
+      const out = await res.json().catch(() => ({}));
+      if (!out.text) throw new Error(out.error || 'Não consegui montar agora.');
+      text = out.text;
+    } else {
+      text = `TITULO: ${f.title || 'Mensagem'}\nSUBTITULO: ${f.sub || 'Uma palavra para hoje'}\nREFERENCIAS: ${f.refs || 'João 1:1-5'}\n`
+        + kindOf(folder).sec.map(h => `## ${h.replace(/ · $/, '')}\nNa demonstração o Lumen não roda. No app publicado, aqui vem o conteúdo desta parte, com versículos.`).join('\n');
+    }
+  } catch (err) { OL.ai = false; OL.aiErr = err.message; render(); fillForm(f); return; }
+  OL.ai = false;
+  const get = k => ((text.match(new RegExp(`^${k}:\\s*(.+)$`, 'mi')) || [])[1] || '').trim();
+  const secs = text.split(/^##\s+/m).slice(1).map(b => { const [h, ...rest] = b.split('\n'); return { h: h.trim(), body: rest.join('\n').trim() }; }).filter(x => x.h);
+  const title = f.title || get('TITULO') || 'Mensagem', sub = f.sub || get('SUBTITULO'), refs = f.refs || get('REFERENCIAS');
+  let doc = `<h1>${esc(title)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}${refs ? `<p class="ref">${esc(refs)}</p>` : ''}`;
+  (secs.length ? secs : kindOf(folder).sec.map(h => ({ h, body: '' }))).forEach(x => {
+    doc += `<h2>${esc(x.h)}</h2>${x.body ? x.body.split(/\n+/).map(l => `<p>${esc(l.replace(/^[-*]\s*/, ''))}</p>`).join('') : '<p><br></p>'}`;
+  });
+  const rec = { id: uid(), title: '', subtitle: '', verse: '', folder, duration: kindOf(folder).dur, status: 'prep', doc, topics: [], updated: Date.now() };
+  syncRecord(rec);
+  data.messages.push(rec); save();
+  OL.form = null; NB.anim = true;
+  openNote(rec.id);
+  window.VerbumShare && VerbumShare.toast('✨ Roteiro pronto. Revise e ajuste com a sua palavra.');
+};
+function fillForm(f) { const set = (id, v) => { const i = document.getElementById(id); if (i) i.value = v || ''; }; set('olf-title', f.title); set('olf-sub', f.sub); set('olf-refs', f.refs); }
+const _renderOlAi = render;
+render = function () { _renderOlAi(); if (OL.ai && OL.keep) fillForm(OL.keep); };
 actions['olf-create'] = () => createNote(OL.form, { title: document.getElementById('olf-title').value.trim(), sub: document.getElementById('olf-sub').value.trim(), refs: document.getElementById('olf-refs').value.trim() });
 const _ffFilter = actions['folder-filter'];
 actions['folder-filter'] = el => { OL.form = null; _ffFilter(el); };

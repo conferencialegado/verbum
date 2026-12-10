@@ -21,6 +21,8 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      MAIL_FROM: ${{ secrets.MAIL_FROM }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,6 +75,14 @@ jobs:
             if [ "$i" = 3 ]; then exit 1; fi
             sleep 15
           done
+          # E-mail de "Esqueci minha senha" (Brevo): só envia se os segredos existirem no GitHub
+          if [ -n "$BREVO_API_KEY" ] && [ -n "$MAIL_FROM" ]; then
+            printf '%s' "$BREVO_API_KEY" | npx --yes wrangler@4 secret put BREVO_API_KEY || true
+            printf '%s' "$MAIL_FROM" | npx --yes wrangler@4 secret put MAIL_FROM || true
+            echo "E-mail de recuperação: ativado" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "E-mail de recuperação: ainda não configurado (faltam BREVO_API_KEY e MAIL_FROM)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           URL="https://verbum-push.${{ steps.acct.outputs.subdomain }}.workers.dev"
           echo "url=$URL" >> "$GITHUB_OUTPUT"
           echo "Servidor no ar: $URL" >> "$GITHUB_STEP_SUMMARY"

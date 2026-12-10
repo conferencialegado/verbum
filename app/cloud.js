@@ -1,7 +1,7 @@
 /* Verbum · cópia na nuvem dos dados pessoais da conta.
    Agenda, esboços, anotações na Bíblia, devocionais e conversa com o Lumen
    ficam guardados na conta e voltam ao entrar em outro aparelho. */
-const CLOUD_KEYS = ['events', 'messages', 'folders', 'vnotes', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'cnotes', 'devoCovers', 'marks', 'wmarks'];
+const CLOUD_KEYS = ['events', 'messages', 'folders', 'vnotes', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'cnotes', 'devoCovers', 'marks', 'wmarks', 'plans2', 'planLog', 'church', 'onboarded'];
 const CLOUD = { timer: null, busy: false, again: false, err: '' };
 
 const cloudOn = () => G.base() && G.base() !== 'demo:' && data.account && data.account.login && data.account.uid;
@@ -63,11 +63,11 @@ function cloudMerge(remote) {
   data.cnotes = cn;
   // Demais dados: vale a versão mais nova
   const remoteNewer = !c.dirty;
-  ['folders', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'devoCovers', 'marks', 'wmarks'].forEach(k => {
+  ['folders', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'devoCovers', 'marks', 'wmarks', 'plans2', 'planLog', 'church', 'onboarded'].forEach(k => {
     if (remote[k] === undefined) return;
     if (data[k] === undefined || remoteNewer) data[k] = remote[k];
     else if (k === 'folders') data[k] = [...new Set([...(remote[k] || []), ...(data[k] || [])])];
-    else if (k === 'notified' || k === 'read' || k === 'devo' || k === 'devoCovers' || k === 'marks' || k === 'wmarks') data[k] = { ...(remote[k] || {}), ...(data[k] || {}) };
+    else if (k === 'notified' || k === 'read' || k === 'devo' || k === 'devoCovers' || k === 'marks' || k === 'wmarks' || k === 'plans2' || k === 'planLog') data[k] = { ...(remote[k] || {}), ...(data[k] || {}) };
   });
   return gone;
 }
