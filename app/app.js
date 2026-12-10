@@ -29,7 +29,7 @@ const BOOKS = [
 // dl: versões livres (domínio público ou Creative Commons) que o app baixa e guarda no aparelho.
 // imp: versões com direitos autorais; o usuário importa o próprio texto.
 const VERSIONS = [
-  { id: 'ARC1911', name: 'Almeida Revista e Corrigida (1911)', lang: 'Português', color: '#1d4ed8', dl: true, size: 4019507 },
+  { id: 'ARC1911', name: 'Almeida Revista e Corrigida (1911) · ortografia atual', lang: 'Português', color: '#1d4ed8', dl: true, size: 3983052 },
   { id: 'ONBV', name: 'Nova Bíblia Viva', lang: 'Português', color: '#be185d', dl: true, size: 4499729 },
   { id: 'BLIVRE', name: 'Bíblia Livre', lang: 'Português', color: '#7c2d12', dl: true, size: 3951501 },
   { id: 'BPM', name: 'Bíblia Portuguesa Mundial', lang: 'Português', color: '#0f766e', dl: true, size: 4145462 },
@@ -49,7 +49,7 @@ const VERSIONS = [
   { id: 'NTLH', name: 'Nova Tradução na Linguagem de Hoje', color: '#831843', imp: true },
 ];
 const CREDITS = {
-  ARC1911: 'Almeida Revista e Corrigida, edição de Lisboa, 1911. Domínio público.',
+  ARC1911: 'Almeida Revista e Corrigida, edição de 1911 (domínio público), com a ortografia atualizada pelo Verbum.',
   ONBV: 'Biblica® Open Nova Bíblia Viva™, Copyright © 2007, 2010 by Biblica, Inc. Licença CC BY-SA 4.0. “Biblica” é marca registrada da Biblica, Inc. Original gratuito em biblica.com e open.bible.',
   BLIVRE: 'Bíblia Livre (BLIVRE), © Diego Santos, Mario Sérgio e Marco Teles, fevereiro de 2018. Licença CC BY 3.0 Brasil.',
   BPM: 'Bíblia Portuguesa Mundial. Domínio público.',
@@ -2017,7 +2017,12 @@ BibleStore.onChange(() => {
   }
 });
 // A Almeida 1911 já vem na biblioteca: baixa sozinha na primeira vez
-BibleStore.ready.then(() => {
+BibleStore.ready.then(async () => {
+  // Almeida 1911 com ortografia atual: troca a cópia antiga ("aquelle", "Christo") pela nova
+  if (!data.bibleV3) {
+    if (BibleStore.has('ARC1911')) await BibleStore.remove('ARC1911');
+    data.bibleV3 = true; save();
+  }
   if (data.library.includes('ARC1911') && !BibleStore.has('ARC1911') && navigator.onLine !== false) {
     BibleStore.download('ARC1911', VERSIONS[0].size);
   }
