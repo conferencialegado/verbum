@@ -79,7 +79,7 @@ function gateHtml() {
         <label>Função <small>(opcional)</small><select id="cf-role"><option value="">Escolha</option>${ROLES.map(r => `<option ${(f.role || acc.role) === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
         <label>Endereço <small>(opcional)</small><input id="cf-address" autocomplete="street-address" placeholder="Rua, número, bairro" value="${val('address', acc.address)}"></label>
         ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
-        <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Salvando…' : 'Salvar e começar'}</button>
+        <button class="au-primary" type="submit" ${AS.busy ? "disabled" : ""}>${AS.busy ? "Salvando…" : "Salvar e começar"}</button>
       </form>
     </div>`;
   }
@@ -92,38 +92,41 @@ function gateHtml() {
         <label>Código de recuperação<input id="au-code" autocapitalize="characters" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX"></label>
         <label>Nova senha<input id="au-pass" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label>
         ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
-        <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : 'Salvar nova senha e entrar'}</button>
+        <button class="au-primary" type="submit" ${AS.busy ? "disabled" : ""}>${AS.busy ? "Aguarde…" : "Salvar nova senha e entrar"}</button>
       </form>
       <p class="au-fine">Perdeu o código? Peça ajuda ao responsável pelo Verbum${CONTACT ? ` em <b>${esc(CONTACT)}</b>` : ''}.</p>
       <button class="au-switch" data-au="to-login">← Voltar para <b>Entrar</b></button>
     </div>`;
   if (AS.mode === 'welcome') return `
     <div class="au-card au-welcome">
-      ${LOGO}
-      <h1>Verbum</h1>
-      <p>Bíblia, esboços, agenda e comunhão para pastores e líderes.</p>
-      ${demo ? '<div class="au-demo">Modo demonstração: use qualquer e-mail e senha para ver como funciona.</div>' : ''}
-      <button class="pv-btn accent au-big" data-au="to-login">Entrar</button>
-      <button class="pv-btn ghost au-big" data-au="to-signup">Criar conta</button>
-      <p class="au-fine">Ao usar o Verbum, você concorda com os <button class="au-inline" data-au="privacy">Termos e a Política de Privacidade</button>.</p>
+      <div class="au-hero">
+        ${LOGO}
+        <h1>Verbum</h1>
+        <p>A Palavra, seus esboços e sua igreja<br>num só lugar.</p>
+      </div>
+      <div class="au-actions">
+        ${demo ? '<div class="au-demo">Demonstração: use qualquer e-mail e senha.</div>' : ''}
+        <button class="au-primary" data-au="to-login">Entrar</button>
+        <button class="au-secondary" data-au="to-signup">Criar conta</button>
+        <p class="au-fine">Ao continuar, você concorda com os <button class="au-inline" data-au="privacy">Termos e a Privacidade</button>.</p>
+      </div>
     </div>`;
   return `
     <div class="au-card">
-      <button class="au-back" data-au="to-welcome" aria-label="Voltar">← Voltar</button>
-      ${LOGO}
-      <h1>${su ? 'Criar conta' : 'Entrar'}</h1>
-      <p>${su ? 'Só três coisas: e-mail, nome de usuário e senha.' : 'Use seu e-mail ou @usuário e sua senha.'}</p>
-      ${demo ? '<div class="au-demo">Modo demonstração: use qualquer e-mail e senha para ver como funciona.</div>' : ''}
+      <button class="au-back" data-au="to-welcome" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1>${su ? 'Criar conta' : 'Bem-vindo de volta'}</h1>
+      <p>${su ? 'E-mail, nome de usuário e senha. Só isso.' : 'Entre com seu e-mail ou @usuário.'}</p>
+      ${demo ? '<div class="au-demo">Demonstração: use qualquer e-mail e senha.</div>' : ''}
       <form id="au-form" autocomplete="on" novalidate>
         ${su ? `<label>E-mail<input id="au-login" type="email" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" placeholder="voce@email.com" value="${esc(AS.login || '')}"></label>
-        <label>Nome de usuário<span class="au-at"><i>@</i><input id="au-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="prwesley" value="${esc(AS.user || '')}"></span><small class="au-hint" id="au-uhint">${AS.uhint || 'Letras e números, sem espaço. É como seus amigos vão te achar.'}</small></label>`
+        <label>Nome de usuário<span class="au-at"><i>@</i><input id="au-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="prwesley" value="${esc(AS.user || '')}"></span><small class="au-hint" id="au-uhint">${AS.uhint || 'É como seus amigos vão te encontrar.'}</small></label>`
         : `<label>E-mail ou nome de usuário<input id="au-login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="voce@email.com ou @usuario" value="${esc(AS.login || '')}"></label>`}
-        <label>Senha<span class="au-pw"><input id="au-pass" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="${su ? 'Pelo menos 6 caracteres' : 'Sua senha'}"><button type="button" data-au="eye" aria-label="Mostrar senha">👁</button></span></label>
+        <label>Senha<span class="au-pw"><input id="au-pass" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="${su ? 'Pelo menos 6 caracteres' : 'Sua senha'}"><button type="button" data-au="eye" aria-label="Mostrar senha">Mostrar</button></span></label>
         ${AS.err ? `<div class="au-err">${esc(AS.err)}${AS.errLogin ? ' <button type="button" class="au-inline" data-au="to-login">Entrar</button>' : ''}</div>` : ''}
-        <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : su ? 'Criar conta' : 'Entrar'}</button>
+        <button class="au-primary" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : su ? 'Criar conta' : 'Entrar'}</button>
       </form>
-      ${su ? '<button class="au-switch" data-au="to-login">Já tenho conta · <b>Entrar</b></button>' : `<button class="au-link" data-au="forgot" style="margin:12px auto 0;display:block">Esqueci minha senha</button>
-      <button class="au-switch" data-au="to-signup">Ainda não tenho conta · <b>Criar conta</b></button>`}
+      ${su ? '<button class="au-switch" data-au="to-login">Já tem conta? <b>Entrar</b></button>' : `<button class="au-switch" data-au="forgot">Esqueci minha senha</button>
+      <button class="au-switch" data-au="to-signup">Não tem conta? <b>Criar conta</b></button>`}
     </div>`;
 }
 function showGate() { gate.hidden = false; gate.innerHTML = gateHtml(); document.body.classList.add('au-on'); }
