@@ -530,6 +530,8 @@ export class Auth extends DurableObject {
     const st = this.ctx.storage;
     const acc = await st.get('acc');
     if (action === 'lookup') return json({ uid: acc ? acc.uid : null });
+    if (action === 'cm-get') return json({ text: (await st.get('cm')) || '' });
+    if (action === 'cm-set') { await st.put('cm', String(payload.text || '').slice(0, 6000)); return json({ ok: true }); }
     if (action === 'idx-get') return json((await st.get('idx')) || {});
     if (action === 'idx-set') {
       const cur = await st.get('idx');
@@ -786,6 +788,35 @@ async function aiRoute(req, env, url) {
       return json({ ok: true, text: String(text).trim() });
     } catch (err) {
       return json({ error: /limit|quota|429|neuron/i.test(String(err)) ? 'O limite gratuito de IA de hoje acabou. Amanhã o Lumen volta com tudo!' : 'O Lumen não conseguiu responder agora.' }, 503);
+    }
+  }
+  if (url.pathname === '/ai/verse' && req.method === 'POST') {
+    // Comentário do versículo (guardado e reaproveitado para todos os usuários)
+    let p;
+    try { p = await req.json(); } catch { return json({ error: 'JSON inválido' }, 400); }
+    const ref = str(p.ref, 60).trim();
+    if (!/^[\p{L}\d ]+ \d+:\d+$/u.test(ref)) return json({ error: 'referência inválida' }, 400);
+    const cache = env.AUTH.get(env.AUTH.idFromName(`cm:${ref}`));
+    const hit = await callDO(cache, 'cm-get', {});
+    if (hit.text) return json({ ok: true, text: hit.text, cached: true });
+    const auth = await aiAuth(env, p.uid, p.device);
+    if (auth.error) return json({ error: auth.error }, auth.status);
+    const prompt = `Escreva um comentário bíblico curto, em português do Brasil, sobre ${ref}: "${str(p.text, 800)}".
+Use exatamente estas seções, cada uma com 1 a 3 frases:
+**Contexto** — quem fala, para quem, em que momento do livro e da história.
+**O que significa** — explicação do versículo, sem inventar.
+**Palavras importantes** — 1 ou 2 palavras do versículo e o sentido no hebraico ou grego, se for relevante.
+**Ligação com o resto da Bíblia** — 1 ou 2 referências relacionadas (livro capítulo:versículo).
+**Para a vida** — uma aplicação prática.
+Seja fiel ao texto e à interpretação cristã histórica; quando houver interpretações diferentes entre tradições, diga isso brevemente. Não invente fatos nem citações.`;
+    try {
+      const out = await env.AI.run(AI_MODEL, { messages: [{ role: 'system', content: 'Você é um professor de Bíblia evangélico, cuidadoso e fiel às Escrituras. Responde sempre em português do Brasil.' }, { role: 'user', content: prompt }], max_tokens: 650, temperature: 0.3 });
+      const text = String((out && (out.response || (out.choices && out.choices[0] && out.choices[0].message && out.choices[0].message.content))) || '').trim();
+      if (!text) return json({ error: 'Não consegui gerar o comentário agora.' }, 503);
+      await callDO(cache, 'cm-set', { text });
+      return json({ ok: true, text });
+    } catch (err) {
+      return json({ error: /limit|quota|429|neuron/i.test(String(err)) ? 'O limite gratuito de IA de hoje acabou. Amanhã os comentários voltam.' : 'Não consegui gerar o comentário agora.' }, 503);
     }
   }
   if (url.pathname === '/ai/listen' && req.method === 'POST') {

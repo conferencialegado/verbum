@@ -10,6 +10,26 @@ const FOLDER_LOOK = {
 const folderLook = f => FOLDER_LOOK[f] || { e: '📁', c: '#a855f7' };
 const STAGE_EMOJI = { idea: '💡', prep: '✍️', ready: '✅', done: '🙌' };
 const NB = { anim: false };
+const KINDS = {
+  'Devocional': { label: 'Novo devocional', e: '🌅', sec: ['Leitura', 'O que o texto diz', 'O que Deus está falando comigo', 'Oração', 'Para viver hoje'], dur: 15 },
+  'Estudo Bíblico': { label: 'Novo estudo bíblico', e: '📚', sec: ['Contexto', 'Observação: o que o texto diz', 'Interpretação: o que significa', 'Aplicação: o que muda em nós', 'Perguntas para o grupo'], dur: 45 },
+  'Pregação': { label: 'Nova pregação', e: '🎤', sec: ['Introdução · Abertura', 'Desenvolvimento · Primeiro ponto', 'Desenvolvimento · Segundo ponto', 'Desenvolvimento · Terceiro ponto', 'Aplicação · Para a igreja hoje', 'Conclusão · Apelo'], dur: 40 },
+};
+const kindOf = f => KINDS[f] || { label: `Novo em ${f}`, e: folderLook(f).e, sec: ['Ideia central', 'Desenvolvimento', 'Aplicação'], dur: 30 };
+function createNote(folder, f) {
+  const k = kindOf(folder);
+  const refs = (f.refs || '').split(/[;\n]+/).map(x => x.trim()).filter(Boolean);
+  let doc = `<h1>${esc(f.title || k.label.replace(/^Nov[oa] /, ''))}</h1>`;
+  if (f.sub) doc += `<p class="sub">${esc(f.sub)}</p>`;
+  if (refs.length) doc += `<p class="ref">${esc(refs.join('; '))}</p>`;
+  k.sec.forEach(h => { doc += `<h2>${esc(h)}</h2><p><br></p>`; });
+  const rec = { id: uid(), title: '', subtitle: '', verse: '', folder, duration: k.dur, status: 'idea', doc, topics: [], updated: Date.now() };
+  syncRecord(rec);
+  data.messages.push(rec); save();
+  OL.form = null; NB.anim = true;
+  openNote(rec.id);
+}
+const OL = { form: null };
 
 outlinesView = function () {
   const q = (state.msgQuery || '').trim().toLowerCase();
@@ -36,6 +56,18 @@ outlinesView = function () {
         ${data.folders.map(f => cat(f, f, folderLook(f), nIn(f))).join('')}
         <button class="ol-cat add" data-action="new-folder"><span class="ol-emo">＋</span><b>Nova pasta</b><small>organize do seu jeito</small></button>
       </div>
+      ${OL.form ? (() => { const k = kindOf(OL.form); return `
+        <div class="ol-form" style="--c:${folderLook(OL.form).c}">
+          <h2>${k.e} ${esc(k.label)}</h2>
+          <label>Título<input id="olf-title" placeholder="Ex.: Cristo é o centro" autocomplete="off"></label>
+          <label>Subtítulo<input id="olf-sub" placeholder="Ex.: Tudo foi criado por ele e para ele" autocomplete="off"></label>
+          <label>Referências bíblicas<input id="olf-refs" placeholder="Ex.: Colossenses 1:15-20; João 1:1-3" autocomplete="off"></label>
+          <div class="ol-sec">Vai começar com: ${k.sec.map(x => esc(x.replace(/ · $/, ''))).join(' → ')}</div>
+          <div class="pv-row"><button class="pv-btn ghost" data-action="olf-cancel">Cancelar</button><button class="pv-btn accent" data-action="olf-create">Criar e abrir</button></div>
+        </div>`; })()
+        : ff === 'all'
+          ? `<div class="ol-create">${Object.keys(KINDS).filter(f => data.folders.includes(f)).map(f => `<button style="--c:${folderLook(f).c}" data-action="olf-open" data-f="${esc(f)}"><span>${KINDS[f].e}</span><b>＋ ${esc(f)}</b></button>`).join('')}</div>`
+          : `<div class="ol-create one"><button style="--c:${folderLook(ff).c}" data-action="olf-open" data-f="${esc(ff)}"><span>${kindOf(ff).e}</span><b>＋ ${esc(kindOf(ff).label)}</b><small>Título, subtítulo, referências bíblicas e um roteiro próprio</small></button></div>`}
       <div class="ol-tools">
         <input class="ol-search" id="msg-search" placeholder="🔍  Buscar por título, texto ou versículo" value="${esc(state.msgQuery || '')}" autocomplete="off">
       </div>
@@ -75,6 +107,12 @@ outlinesView = function () {
       </div>
     </div>`;
 };
+
+actions['olf-open'] = el => { OL.form = el.dataset.f; render(); setTimeout(() => { const i = document.getElementById('olf-title'); if (i) i.focus(); }, 50); };
+actions['olf-cancel'] = () => { OL.form = null; render(); };
+actions['olf-create'] = () => createNote(OL.form, { title: document.getElementById('olf-title').value.trim(), sub: document.getElementById('olf-sub').value.trim(), refs: document.getElementById('olf-refs').value.trim() });
+const _ffFilter = actions['folder-filter'];
+actions['folder-filter'] = el => { OL.form = null; _ffFilter(el); };
 
 // Abrir com animação: o cartão cresce e a folha entra suavemente
 const _openMsg = actions['open-msg'];

@@ -95,6 +95,9 @@ jobs:
           OUT2=$(curl -s -X POST "$URL/ai/ask" -H 'Content-Type: application/json' -d "$ASK2")
           echo "Lumen marcando agenda: $OUT2"
           echo "Lumen (agenda): $OUT2" >> "$GITHUB_STEP_SUMMARY"
+          V=$(jq -n --arg u "$UIDV" --arg k "$KEY" '{uid:$u, device:$k, ref:"João 3:16", text:"Porque Deus amou o mundo de tal maneira que deu o seu Filho unigênito, para que todo aquele que nele crê não pereça, mas tenha a vida eterna."}')
+          OUT3=$(curl -s -X POST "$URL/ai/verse" -H 'Content-Type: application/json' -d "$V")
+          echo "Comentário: $OUT3" | head -c 1500
 
   app:
     name: App (GitHub Pages)

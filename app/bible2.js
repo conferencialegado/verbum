@@ -60,7 +60,7 @@ readerColumn = function (id, i, withHead) {
   if (!verses || !verses.length) return _readerColumn(id, i, withHead);
   const spaced = (readPrefs().layout || 'spaced') === 'spaced';
   const cad = cadOn();
-  const vt = x => `<span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''} ${state.vpop === x.v ? 'sel' : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}${noteOf(x.v) ? '<i class="rd-dot"></i>' : ''}</sup>${glossify(x.t)} </span>`;
+  const vt = x => `<span class="rd-v ${state.study && state.study.v === x.v ? 'sel' : ''} ${state.vpop === x.v ? 'sel' : ''} ${window.markCls ? markCls(x.v) : ''}" data-action="study" data-v="${x.v}"><sup>${x.v}${noteOf(x.v) ? '<i class="rd-dot"></i>' : ''}</sup>${glossify(x.t)} </span>`;
   const pop = x => (cad && state.vpop === x.v ? `
       <span class="rd-pop"><button data-action="cad-quote" data-v="${x.v}">❝ Citar no caderno</button><button data-action="vpop-study" data-v="${x.v}">🔎 Estudar original</button></span>` : '');
   return `
