@@ -1,4 +1,26 @@
 /* Verbum · som para leitura: PAD em qualquer tom (gerado no aparelho) e suas músicas em loop. */
+// Instrumentais liberados pelos autores (tocam pelo player do YouTube, em loop)
+const TRACKS = [{ id: '6zeYj0X6sHE', title: 'Instrumental para leitura', by: 'Liberado pelos autores para o Verbum' }];
+const YT = { cur: null };
+const ytBox = document.createElement('div');
+ytBox.className = 'yt-mini'; ytBox.hidden = true;
+document.body.appendChild(ytBox);
+function ytPlay(id) {
+  YT.cur = id;
+  const t = TRACKS.find(x => x.id === id) || {};
+  ytBox.hidden = false;
+  ytBox.innerHTML = `<div class="yt-head"><span>🎼 ${esc(t.title || 'Instrumental')}</span><button data-yt="min" aria-label="Recolher">▾</button><button data-yt="stop" aria-label="Parar">✕</button></div>
+    <iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&playsinline=1&rel=0&modestbranding=1" title="${esc(t.title || 'Instrumental')}" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  sndUi();
+}
+function ytStop() { YT.cur = null; ytBox.hidden = true; ytBox.innerHTML = ''; ytBox.classList.remove('min'); sndUi(); }
+ytBox.addEventListener('click', e => {
+  const b = e.target.closest('[data-yt]');
+  if (!b) return;
+  if (b.dataset.yt === 'stop') ytStop();
+  else { ytBox.classList.toggle('min'); b.textContent = ytBox.classList.contains('min') ? '▴' : '▾'; }
+});
+
 const KEYS = [['C', 'Dó'], ['C#', 'Dó#'], ['D', 'Ré'], ['D#', 'Ré#'], ['E', 'Mi'], ['F', 'Fá'], ['F#', 'Fá#'], ['G', 'Sol'], ['G#', 'Sol#'], ['A', 'Lá'], ['A#', 'Lá#'], ['B', 'Si']];
 const TIMBRES = [['suave', 'Suave'], ['quente', 'Quente'], ['celestial', 'Celestial']];
 const SND = { ctx: null, master: null, rev: null, voices: null, key: null, open: false, songs: [], cur: null, audio: null };
@@ -167,6 +189,16 @@ function sndUi() {
         <p class="snd-tip">Escolha o tom da música da sua igreja. O PAD é gerado no próprio celular, sem internet.</p>
       </div>
       <div class="snd-card">
+        <div class="snd-row"><b>🎼 Instrumentais do Verbum</b></div>
+        ${TRACKS.map(t => `
+          <div class="snd-track ${YT.cur === t.id ? 'cur' : ''}">
+            <img src="https://i.ytimg.com/vi/${t.id}/mqdefault.jpg" alt="" loading="lazy">
+            <span><b>${esc(t.title)}</b><small>${esc(t.by)}</small></span>
+            <button data-snd="${YT.cur === t.id ? 'yt-stop' : 'yt'}" data-id="${t.id}">${YT.cur === t.id ? '■' : '▶'}</button>
+          </div>`).join('')}
+        <p class="snd-tip">Toca em loop enquanto você lê. Se não começar sozinho, toque no ▶ do player que aparece embaixo.</p>
+      </div>
+      <div class="snd-card">
         <div class="snd-row"><b>🎵 Minhas músicas</b>
           <label class="snd-add">＋ Adicionar<input type="file" accept="audio/*" multiple id="snd-file" hidden></label></div>
         ${SND.songs.length ? `<div class="snd-songs">${SND.songs.map(s => `
@@ -193,7 +225,9 @@ document.addEventListener('click', e => {
   const a = b.dataset.snd, p = sndPrefs();
   if (a === 'close') { SND.open = false; sndUi(); if (state.tab === 'bible' || state.devoDay !== null) render(); }
   else if (a === 'open') sndOpen();
-  else if (a === 'stopall') { padStop(); sndStopSong(); if (typeof render === 'function' && state.readPanel) render(); }
+  else if (a === 'stopall') { padStop(); sndStopSong(); ytStop(); if (typeof render === 'function' && state.readPanel) render(); }
+  else if (a === 'yt') ytPlay(b.dataset.id);
+  else if (a === 'yt-stop') ytStop();
   else if (a === 'pad-play') padPlay();
   else if (a === 'pad-stop') padStop();
   else if (a === 'key') padPlay(b.dataset.k);

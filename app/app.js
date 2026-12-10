@@ -29,7 +29,7 @@ const BOOKS = [
 // dl: versões livres (domínio público ou Creative Commons) que o app baixa e guarda no aparelho.
 // imp: versões com direitos autorais; o usuário importa o próprio texto.
 const VERSIONS = [
-  { id: 'ARC1911', name: 'Almeida Revista e Corrigida (1911) · ortografia atual', lang: 'Português', color: '#1d4ed8', dl: true, size: 3983052 },
+  { id: 'ARC1911', name: 'Almeida Revista e Corrigida (1911) · ortografia atual', lang: 'Português', color: '#1d4ed8', dl: true, size: 3987249 },
   { id: 'ONBV', name: 'Nova Bíblia Viva', lang: 'Português', color: '#be185d', dl: true, size: 4499729 },
   { id: 'BLIVRE', name: 'Bíblia Livre', lang: 'Português', color: '#7c2d12', dl: true, size: 3951501 },
   { id: 'BPM', name: 'Bíblia Portuguesa Mundial', lang: 'Português', color: '#0f766e', dl: true, size: 4145462 },
@@ -2019,9 +2019,9 @@ BibleStore.onChange(() => {
 // A Almeida 1911 já vem na biblioteca: baixa sozinha na primeira vez
 BibleStore.ready.then(async () => {
   // Almeida 1911 com ortografia atual: troca a cópia antiga ("aquelle", "Christo") pela nova
-  if (!data.bibleV3) {
+  if (!data.bibleV4) {
     if (BibleStore.has('ARC1911')) await BibleStore.remove('ARC1911');
-    data.bibleV3 = true; save();
+    data.bibleV4 = true; save();
   }
   if (data.library.includes('ARC1911') && !BibleStore.has('ARC1911') && navigator.onLine !== false) {
     BibleStore.download('ARC1911', VERSIONS[0].size);

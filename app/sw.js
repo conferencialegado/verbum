@@ -1,4 +1,4 @@
-const CACHE = 'verbum-v23';
+const CACHE = 'verbum-v24';
 const ASSETS = [
   './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css', 'reader.css', 'premium.css', 'notebook.css', 'lumen.css', 'preach.css', 'outlines2.css', 'bible2.css', 'devos2.css', 'sound.css', 'friends.css', 'follow.css', 'splash.css', 'bible3.css', 'pen.css',
   'config.js', 'content.js', 'bible.js', 'study.js', 'devos.js', 'app.js', 'views.js', 'notebook.js', 'social.js', 'demo.js', 'auth.js', 'cloud.js', 'friends.js', 'follow.js', 'splash.js', 'books_info.js', 'bible3.js', 'pen.js', 'devos2.js', 'sound.js', 'bible2.js', 'outlines2.js', 'preach.js', 'lumen.js', 'share.js', 'push.js', 'manifest.json',

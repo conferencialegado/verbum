@@ -50,7 +50,11 @@ def variants(s):
 def modern(w):
     lw = w.lower()
     if lw in SPECIAL: m = SPECIAL[lw]
-    elif lw in freq: m = lw
+    elif lw in freq:
+        # Palavra existe sem acento, mas quase sempre aparece acentuada (principio → princípio)
+        alt = by_strip.get(strip(lw), lw)
+        safe = strip(lw) == lw and len(lw) > 4 and not re.search(r'(ara|era|ira|aras|eras|iras|aram|eram|iram)$', lw) and lw not in ('forca', 'sabia', 'duvida', 'pratica', 'publico', 'valido')
+        m = alt if safe and alt != lw and freq[alt] > 15 * freq[lw] else lw
     else:
         m = None
         base = rules(lw)
