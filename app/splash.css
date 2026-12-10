@@ -1,0 +1,50 @@
+/* Abertura do Verbum: logo desce, a Bíblia abre e dá zoom para dentro do app */
+#splash { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; overflow: hidden;
+  background: radial-gradient(90% 60% at 50% 45%, #1b1530 0%, #070a12 70%); perspective: 1400px; }
+#splash[hidden] { display: none !important; }
+#splash .sp-glow { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; background: radial-gradient(circle, rgba(249, 115, 22, 0.38), transparent 65%); opacity: 0; filter: blur(6px); }
+#splash .sp-logo { position: absolute; width: 96px; height: 96px; border-radius: 26px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #3b82f6, #f97316); box-shadow: 0 24px 60px rgba(249, 115, 22, 0.35); transform: translateY(-75vh); }
+#splash .sp-logo svg { width: 60px; height: 60px; }
+#splash .sp-name { position: absolute; top: calc(50% + 70px); font: 400 1.9rem "Literata", Georgia, serif; color: #fff; letter-spacing: 0.02em; opacity: 0; }
+#splash .sp-name small { display: block; text-align: center; font: 700 0.62rem system-ui, sans-serif; letter-spacing: 0.32em; color: #fdba74; margin-top: 4px; text-transform: uppercase; }
+
+/* Bíblia aberta */
+#splash .sp-book { position: absolute; width: 260px; height: 180px; transform-style: preserve-3d; opacity: 0; transform: scale(0.45) rotateX(18deg); }
+#splash .sp-page { position: absolute; top: 0; width: 130px; height: 180px; background: linear-gradient(90deg, #f3ead8, #fbf6ec 85%, #e7dcc4); box-shadow: inset 0 0 18px rgba(120, 90, 40, 0.18); }
+#splash .sp-page.l { left: 0; border-radius: 10px 2px 2px 10px; background: linear-gradient(90deg, #e7dcc4, #fbf6ec 15%, #f3ead8); }
+#splash .sp-page.r { right: 0; border-radius: 2px 10px 10px 2px; }
+#splash .sp-page i { display: block; height: 3px; margin: 13px 16px 0; border-radius: 2px; background: rgba(60, 45, 20, 0.22); }
+#splash .sp-page i:nth-child(3n) { margin-right: 34px; }
+#splash .sp-page.l i:first-child, #splash .sp-page.r i:first-child { margin-top: 24px; background: rgba(194, 65, 12, 0.5); width: 30%; }
+#splash .sp-cover { position: absolute; right: 0; top: -4px; width: 134px; height: 188px; transform-origin: left center; transform-style: preserve-3d;
+  border-radius: 3px 12px 12px 3px; background: linear-gradient(135deg, #7c2d12, #431407); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); display: grid; place-items: center; backface-visibility: hidden; }
+#splash .sp-cover::after { content: "✝"; color: #fdba74; font-size: 34px; opacity: 0.9; }
+#splash .sp-spine { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(90, 60, 20, 0.35); }
+#splash .sp-light { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 60px 30px rgba(255, 240, 210, 0.9); opacity: 0; }
+#splash .sp-flash { position: absolute; inset: 0; background: #fff8ec; opacity: 0; pointer-events: none; }
+
+#splash.play .sp-logo { animation: spDrop 0.95s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, spLogoOut 0.4s ease 1.05s forwards; }
+#splash.play .sp-name { animation: spIn 0.5s ease 0.55s forwards, spOut 0.3s ease 1.05s forwards; }
+#splash.play .sp-glow { animation: spGlow 2.9s ease forwards; }
+#splash.play .sp-book { animation: spBookIn 0.45s ease 1.15s forwards, spZoom 1.05s cubic-bezier(0.6, 0, 0.8, 0.4) 2.15s forwards; }
+#splash.play .sp-cover { animation: spOpen 0.85s cubic-bezier(0.45, 0, 0.2, 1) 1.35s forwards; }
+#splash.play .sp-light { animation: spLight 1s ease 1.9s forwards; }
+#splash.play .sp-flash { animation: spFlash 0.7s ease 2.65s forwards; }
+#splash.done { animation: spFade 0.5s ease forwards; }
+
+@keyframes spDrop { 0% { transform: translateY(-75vh) scale(0.9); } 100% { transform: translateY(-20px) scale(1); } }
+@keyframes spLogoOut { to { transform: translateY(-20px) scale(0.6); opacity: 0; } }
+@keyframes spIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes spOut { to { opacity: 0; } }
+@keyframes spGlow { 0% { opacity: 0; transform: scale(0.6); } 35% { opacity: 1; } 100% { opacity: 1; transform: scale(1.6); } }
+@keyframes spBookIn { to { opacity: 1; transform: scale(1) rotateX(14deg); } }
+@keyframes spOpen { to { transform: rotateY(-180deg); } }
+@keyframes spLight { 0% { opacity: 0; } 100% { opacity: 1; box-shadow: 0 0 120px 70px rgba(255, 240, 210, 0.95); } }
+@keyframes spZoom { from { opacity: 1; transform: scale(1) rotateX(14deg); } to { opacity: 1; transform: scale(9) rotateX(0deg); } }
+@keyframes spFlash { 0% { opacity: 0; } 60% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes spFade { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #splash.play * { animation-duration: 0.01s !important; animation-delay: 0s !important; }
+}
