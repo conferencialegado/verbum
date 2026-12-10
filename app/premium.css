@@ -328,3 +328,7 @@ img.pv-av { object-fit: cover; background: var(--c); padding: 0; }
 .au-ptext { line-height: 1.55; font-size: 0.92rem; color: #dbe2ef; }
 .au-ptext h2 { font-family: var(--pv-serif); font-weight: 400; font-size: 1.25rem; margin: 0 0 10px; }
 .au-ptext p { margin: 0 0 10px; }
+
+.au-at { display: flex; align-items: center; gap: 0; border-radius: 12px; overflow: hidden; }
+.au-at i { font-style: normal; padding: 0 4px 0 12px; color: var(--pv-soft); font-weight: 700; }
+.au-at input { flex: 1; min-width: 0; }

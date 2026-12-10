@@ -105,7 +105,7 @@ function groupsHome() {
           <a class="pv-btn accent sm" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Enviar meu link no WhatsApp</a>
           <button class="pv-btn ghost sm" data-action="copy-invite" data-text="${esc(U.friendLink())}">Copiar link</button>
         </div>
-        <div class="pv-row"><input class="pv-in" id="f-email" type="email" placeholder="Ou digite o e-mail da pessoa" style="flex:1"><button class="pv-btn ghost sm" data-action="friend-email">Pedir amizade</button></div>
+        <div class="pv-row"><input class="pv-in" id="f-email" type="email" placeholder="Ou digite o e-mail ou @usuário da pessoa" style="flex:1"><button class="pv-btn ghost sm" data-action="friend-email">Pedir amizade</button></div>
         <div class="pv-row"><input class="pv-in" id="g-code" placeholder="Colou um link de amigo ou de grupo? Cole aqui" style="flex:1"><button class="pv-btn ghost sm" data-action="soc-paste">Entrar</button></div>
         <hr class="pv-hr">
         <b>Novo grupo</b>

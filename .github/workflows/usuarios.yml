@@ -1,0 +1,34 @@
+name: Exportar cadastros (somente responsável)
+
+# Gera a lista de contas (nome, @usuário, e-mail, celular) CRIPTOGRAFADA.
+# Só quem tem a chave privada correspondente a tools/admin.pub.pem consegue abrir.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exportar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Buscar e criptografar
+        env:
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: |
+          set -e
+          URL=$(curl -s https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/gh-pages/config.js | grep -o "pushUrl: '[^']*'" | cut -d"'" -f2)
+          TOKEN=$(printf '%s' "verbum-admin:$VAPID_PRIVATE_KEY" | sha256sum | cut -d' ' -f1)
+          mkdir -p out
+          curl -sf -H "Authorization: Bearer $TOKEN" "$URL/admin/users" > /tmp/users.json
+          echo "Contas no cadastro: $(jq '.users | length' /tmp/users.json)" >> "$GITHUB_STEP_SUMMARY"
+          openssl rand -hex 32 > /tmp/k
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in /tmp/users.json -out out/usuarios.json.enc -pass file:/tmp/k
+          openssl pkeyutl -encrypt -pubin -inkey tools/admin.pub.pem -pkeyopt rsa_padding_mode:oaep -in /tmp/k -out out/chave.bin
+          rm -f /tmp/users.json /tmp/k
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadastros-criptografados
+          path: out/
+          retention-days: 1

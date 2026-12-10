@@ -140,7 +140,7 @@
 
   async function handle(path, p) {
     const [, area, action] = path.split('/');
-    if (area === 'a') return { ok: true, uid: ME, key: G.device() };
+    if (area === 'a') return { ok: true, uid: ME, key: G.device(), username: p.username || '', phone: p.phone || '' };
     if (area === 'u') {
       if (action === 'register') return { ok: true, profile: myProfile() };
       if (action === 'me') return { ok: true, profile: myProfile(), friends: D.friends, chats: D.chats, requests: D.requests, inbox: D.inbox.slice().sort((a, b) => b.at - a.at) };
@@ -153,6 +153,8 @@
         const n = (p.emails || []).length + (p.phones || []).length;
         return { ok: true, searched: n, people: n ? SUGGEST.slice(0, Math.min(2, n)).map(x => ({ ...x, mutualCount: 0, friend: !!D.friends[x.uid] })) : [] };
       }
+      if (action === 'reg-sync') return { ok: true, account: {} };
+      if (action === 'username') return { ok: true, username: p.username };
       if (action === 'phone') return { ok: true, discover: p.discover !== false };
       if (action === 'request' && p.to) {
         const sg = SUGGEST.find(x => x.uid === p.to) || { name: 'Amigo' };
@@ -169,7 +171,7 @@
         return { ok: true, name: sg.name };
       }
       if (action === 'request') {
-        const name = p.login.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        const name = (p.login.includes('@') ? p.login.split('@')[0] : p.login).replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         setTimeout(() => {
           const uid = `amg${Date.now().toString(36).slice(-7)}`.slice(0, 10);
           FR[uid] = { name, color: '#0ea5e9', bio: '' };

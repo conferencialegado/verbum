@@ -26,9 +26,10 @@ function codeHtml(code, gateMode) {
 const PRIVACY = `
   <h2>Termos de uso e Política de Privacidade</h2>
   <p><b>O que é o Verbum.</b> Um app gratuito para pastores e líderes cristãos: Bíblia, esboços, agenda, devocionais, conversas e mural.</p>
-  <p><b>Quais dados guardamos.</b> Seu nome, e-mail, foto e bio; sua senha guardada de forma protegida (nunca em texto aberto); sua agenda, esboços, anotações e progresso nos devocionais (cópia de segurança); mensagens, grupos, amizades e publicações do mural; a inscrição de notificações do aparelho.</p>
+  <p><b>Quais dados guardamos.</b> Seu nome, nome de usuário, e-mail, celular, foto e bio; sua senha guardada de forma protegida (nunca em texto aberto); sua agenda, esboços, anotações e progresso nos devocionais (cópia de segurança); mensagens, grupos, amizades e publicações do mural; a inscrição de notificações do aparelho.</p>
   <p><b>Para que usamos.</b> Somente para o app funcionar: entrar na sua conta, levar seus dados para outro aparelho, entregar mensagens e lembretes. Não vendemos nem compartilhamos seus dados com anunciantes.</p>
   <p><b>Onde ficam.</b> Nos servidores da Cloudflare. O app fica no GitHub Pages. Quando você pergunta algo ao Lumen, um resumo da sua agenda, esboços e conversas é enviado à IA da Cloudflare só para gerar a resposta, sem ser guardado por ela.</p>
+  <p><b>Responsável pelo Verbum.</b> A equipe responsável pelo app tem acesso ao cadastro (nome, nome de usuário, e-mail e celular) para administrar as contas e entrar em contato sobre o Verbum. Agenda, esboços, anotações e mensagens não fazem parte desse cadastro.</p>
   <p><b>Quem vê o quê.</b> Agenda, esboços e anotações: só você. Mensagens: as pessoas da conversa ou do grupo. Mural: seus amigos no Verbum.</p>
   <p><b>Seus direitos (LGPD).</b> Você pode ver e corrigir seus dados no Perfil e excluir sua conta a qualquer momento em Perfil → Excluir minha conta, o que apaga seu perfil, publicações e cópia de segurança. Mensagens que você enviou em grupos podem continuar visíveis para os outros participantes.</p>
   <p><b>Boa convivência.</b> Não publique conteúdo ofensivo, ilegal ou que não seja seu. Contas que fizerem isso podem ser removidas. Textos de devocionais publicados por autores precisam ter autorização.</p>
@@ -52,12 +53,26 @@ function gateHtml() {
   const demo = G.base() === 'demo:';
   const su = AS.mode === 'signup';
   if (AS.code) return codeHtml(AS.code, true);
+  if (AS.mode === 'complete') {
+    const acc = data.account || {};
+    return `
+    <div class="au-card">
+      <h1>Complete seu cadastro</h1>
+      <p>Agora o Verbum usa <b>nome de usuário</b> para entrar e para os amigos te acharem, e o <b>celular</b> para contato. Leva 10 segundos.</p>
+      <form id="au-form" autocomplete="on">
+        ${acc.username ? '' : `<label>Nome de usuário<span class="au-at"><i>@</i><input id="au-user" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="prwesley" value="${esc(AS.user || '')}"></span></label>`}
+        ${acc.phone ? '' : `<label>Celular (WhatsApp)<input id="au-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(51) 99999-8888" value="${esc(AS.tel || '')}"></label>`}
+        ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
+        <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Salvando…' : 'Salvar e continuar'}</button>
+      </form>
+    </div>`;
+  }
   if (AS.mode === 'reset') return `
     <div class="au-card">
       <h1>Criar nova senha</h1>
       <p>Use o <b>código de recuperação</b> que o Verbum mostrou quando você criou a conta (fica também em Perfil → Código de recuperação, no aparelho onde você já entrou).</p>
       <form id="au-form" autocomplete="on">
-        <label>E-mail<input id="au-login" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" value="${esc(AS.login || '')}"></label>
+        <label>E-mail ou nome de usuário<input id="au-login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="voce@email.com ou @usuario" value="${esc(AS.login || '')}"></label>
         <label>Código de recuperação<input id="au-code" autocapitalize="characters" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX"></label>
         <label>Nova senha<input id="au-pass" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label>
         ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
@@ -73,8 +88,11 @@ function gateHtml() {
       <p>${su ? 'Seu perfil, seus amigos, conversas e o mural ficam ligados à sua conta, em qualquer aparelho.' : 'Entre com o e-mail e a senha da sua conta Verbum.'}</p>
       ${demo ? '<div class="au-demo">Modo demonstração: use qualquer e-mail e senha para ver como funciona.</div>' : ''}
       <form id="au-form" autocomplete="on">
-        ${su ? `<label>Seu nome<input id="au-name" autocomplete="name" placeholder="Ex.: Pr. Wesley Santos" value="${esc(profile().name || '')}"></label>` : ''}
+        ${su ? `<label>Seu nome<input id="au-name" autocomplete="name" placeholder="Ex.: Pr. Wesley Santos" value="${esc(profile().name || '')}"></label>
+        <label>Nome de usuário<span class="au-at"><i>@</i><input id="au-user" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="prwesley" value="${esc(AS.user || '')}"></span></label>
         <label>E-mail<input id="au-login" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" value="${esc(AS.login || '')}"></label>
+        <label>Celular (WhatsApp)<input id="au-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="(51) 99999-8888" value="${esc(AS.tel || '')}"></label>`
+        : `<label>E-mail ou nome de usuário<input id="au-login" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="voce@email.com ou @usuario" value="${esc(AS.login || '')}"></label>`}
         <label>Senha<input id="au-pass" type="password" autocomplete="${su ? 'new-password' : 'current-password'}" placeholder="${su ? 'Pelo menos 6 caracteres' : 'Sua senha'}"></label>
         ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
         <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : su ? 'Criar conta' : 'Entrar'}</button>
@@ -100,26 +118,46 @@ gate.addEventListener('click', async e => {
 });
 gate.addEventListener('submit', async e => {
   e.preventDefault();
+  if (AS.mode === 'complete') {
+    const acc = data.account;
+    const user = ((document.getElementById('au-user') || {}).value || '').trim().replace(/^@/, '').toLowerCase();
+    const tel = ((document.getElementById('au-tel') || {}).value || '').trim();
+    AS.user = user; AS.tel = tel;
+    if (!acc.username && !/^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/.test(user)) { AS.err = 'Escolha um nome de usuário de 3 a 20 letras ou números, sem espaços (pode usar . e _).'; showGate(); return; }
+    if (!acc.phone && tel.replace(/\D/g, '').length < 10) { AS.err = 'Digite seu celular com DDD.'; showGate(); return; }
+    AS.busy = true; AS.err = ''; showGate();
+    try {
+      if (!acc.username) { const o = await U.call('username', { username: user }); acc.username = o.username; }
+      if (!acc.phone) { const o = await U.call('phone', { phone: tel, discover: acc.discover !== false }); acc.phone = o.phone || tel; }
+      save(); AS.busy = false; AS.mode = 'login'; hideGate(); render();
+    } catch (err) { AS.busy = false; AS.err = err.message; showGate(); }
+    return;
+  }
   const login = document.getElementById('au-login').value.trim();
   const password = document.getElementById('au-pass').value;
   const nameEl = document.getElementById('au-name');
   const name = nameEl ? nameEl.value.trim() : '';
   AS.login = login;
+  const user = ((document.getElementById('au-user') || {}).value || '').trim().replace(/^@/, '').toLowerCase();
+  const tel = ((document.getElementById('au-tel') || {}).value || '').trim();
+  if (AS.mode === 'signup') { AS.user = user; AS.tel = tel; }
   if (AS.mode === 'signup' && !name) { AS.err = 'Escreva seu nome.'; showGate(); return; }
+  if (AS.mode === 'signup' && !/^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/.test(user)) { AS.err = 'Escolha um nome de usuário de 3 a 20 letras ou números, sem espaços (pode usar . e _).'; showGate(); return; }
+  if (AS.mode === 'signup' && tel.replace(/\D/g, '').length < 10) { AS.err = 'Digite seu celular com DDD.'; showGate(); return; }
   const codeEl = document.getElementById('au-code');
   AS.busy = true; AS.err = ''; showGate();
   try {
     const p = profile();
     const prevUid = (data.account || {}).uid;
     const out = AS.mode === 'signup'
-      ? await AUTH.call('signup', { login, password, name, color: p.color, uid: (data.account || {}).uid, device: G.device() })
+      ? await AUTH.call('signup', { login, password, name, username: user, phone: tel, color: p.color, uid: (data.account || {}).uid, device: G.device() })
       : AS.mode === 'reset'
         ? await AUTH.call('reset', { login, password, code: codeEl ? codeEl.value : '' })
         : await AUTH.call('login', { login, password });
     // Outra pessoa entrando neste aparelho: não mistura os dados pessoais
     if (AS.mode !== 'signup' && data._cloud && data._cloud.uid && data._cloud.uid !== out.uid) await cloudLogout();
     try { localStorage.setItem('verbum:device', out.key); } catch { /* ignora */ }
-    data.account = { uid: out.uid, login: login.toLowerCase(), registered: false };
+    data.account = { uid: out.uid, login: login.toLowerCase().replace(/^@/, ''), registered: false, username: out.username || '', phone: out.phone || '' };
     if (name) p.name = name;
     save();
     U.me = null;
@@ -130,6 +168,7 @@ gate.addEventListener('submit', async e => {
         p.name = acc.profile.name; p.photo = acc.profile.photo || ''; p.bio = acc.profile.bio || ''; p.color = acc.profile.color || p.color;
       }
       data.account.registered = true; data.account.regName = p.name; data.account.regColor = p.color;
+      if (acc.account) { if (acc.account.email) data.account.login = acc.account.email; data.account.username = acc.account.username || data.account.username; data.account.phone = acc.account.phone || data.account.phone; }
       save();
     } catch { /* segue com o que tem */ }
     await U.sync().catch(() => {});
@@ -180,6 +219,7 @@ function profileHtml() {
       ${PS.msg ? `<p class="au-ok">${esc(PS.msg)}</p>` : ''}
       <div class="au-acc">
         <div><small>Conta</small><b>${esc((data.account || {}).login || '')}</b></div>
+        <label>Nome de usuário<span class="au-at"><i>@</i><input id="au-uname" autocapitalize="none" spellcheck="false" placeholder="escolha um nome de usuário" value="${esc((data.account || {}).username || '')}"></span></label>
         ${PS.pw ? `
           <input id="au-old" type="password" placeholder="Senha atual" autocomplete="current-password">
           <input id="au-new" type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password">
@@ -222,6 +262,11 @@ sheet.addEventListener('click', async e => {
     p.name = document.getElementById('au-pname').value.trim().slice(0, 40) || p.name;
     p.bio = document.getElementById('au-bio').value.trim().slice(0, 160);
     save();
+    const un = ((document.getElementById('au-uname') || {}).value || '').trim().replace(/^@/, '').toLowerCase();
+    if (un && un !== (data.account.username || '')) {
+      try { const o = await U.call('username', { username: un }); data.account.username = o.username; save(); }
+      catch (err) { PS.msg = err.message; sheet.innerHTML = profileHtml(); return; }
+    }
     try { await U.call('register', { name: p.name, color: p.color, bio: p.bio }); data.account.regName = p.name; data.account.regColor = p.color; save(); PS.msg = 'Perfil salvo ✓'; }
     catch { PS.msg = 'Salvo neste aparelho. Confira a internet para atualizar no servidor.'; }
     sheet.innerHTML = profileHtml(); render();
@@ -355,13 +400,29 @@ Object.assign(actions, {
     render();
   },
   'friend-email': async () => {
-    const login = ((document.getElementById('f-email') || {}).value || '').trim();
+    const login = ((document.getElementById('f-email') || {}).value || '').trim().replace(/^@/, '');
     if (!login) return;
     try { const out = await U.call('request', { login }); state.gErr = null; window.VerbumShare && VerbumShare.toast(out.already ? `Vocês já são amigos` : `Pedido enviado para ${out.name} ✓`); }
     catch (err) { state.gErr = err.message; }
     render();
   },
 });
+
+// Mantém o cadastro geral em dia (contas antigas entram ao abrir o app)
+function regSync() {
+  if (!AUTH.logged() || G.base() === 'demo:') return;
+  const day = new Date().toISOString().slice(0, 10);
+  const acc = data.account;
+  if (acc.regDay === day && acc.username && acc.phone) return;
+  U.call('reg-sync', { login: acc.login }).then(o => {
+    acc.regDay = day;
+    if (o.account) { acc.username = o.account.username || ''; acc.phone = o.account.phone || ''; if (o.account.email) acc.login = o.account.email; }
+    save();
+    // Contas antigas: pede @usuário e celular uma vez
+    if (o.account && (!acc.username || !acc.phone) && gate.hidden) { AS.mode = 'complete'; AS.err = ''; showGate(); }
+  }).catch(() => {});
+}
+setTimeout(regSync, 3000);
 
 // Sincroniza a conta de tempos em tempos (avisos, pedidos, conversas)
 setInterval(() => { if (AUTH.logged() && !document.hidden) U.sync().then(() => { updateBadge(); if (state.tab === 'notices') softRender(); }).catch(() => {}); }, 45000);
