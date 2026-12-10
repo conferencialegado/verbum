@@ -91,6 +91,10 @@ jobs:
           OUT=$(curl -s -X POST "$URL/ai/ask" -H 'Content-Type: application/json' -d "$ASK")
           echo "Resposta do Lumen: $OUT"
           echo "Lumen: $OUT" >> "$GITHUB_STEP_SUMMARY"
+          ASK2=$(jq -n --arg u "$UIDV" --arg k "$KEY" '{uid:$u, device:$k, context:"AGORA: quarta-feira, 09 de dezembro de 2026 22:00\nTIPOS DE AGENDA: pastoral=Reunião pastoral, pregacao=Pregação na igreja local, missao=Viagem missionária, externa=Agenda externa", messages:[{role:"user", content:"Marque reunião pastoral amanhã às 20h no Mevam, assunto: tratar sobre Cristo"}]}')
+          OUT2=$(curl -s -X POST "$URL/ai/ask" -H 'Content-Type: application/json' -d "$ASK2")
+          echo "Lumen marcando agenda: $OUT2"
+          echo "Lumen (agenda): $OUT2" >> "$GITHUB_STEP_SUMMARY"
 
   app:
     name: App (GitHub Pages)

@@ -309,3 +309,22 @@ img.pv-av { object-fit: cover; background: var(--c); padding: 0; }
 .au-note small { color: var(--pv-soft); font-size: 0.74rem; }
 .au-ic { position: relative; flex: none; }
 .au-ic i { position: absolute; right: -4px; bottom: -4px; font-style: normal; font-size: 0.8rem; background: #0e1526; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; }
+
+/* Recuperação de senha, backup e privacidade */
+.au-fine { color: var(--pv-soft); font-size: 0.78rem; text-align: center; margin: 10px 0 0; line-height: 1.45; }
+.au-inline { border: 0; background: none; color: #93c5fd; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.au-code { text-align: center; }
+.au-key { font-size: 34px; }
+.au-codebox { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 1.5rem; letter-spacing: 0.08em; padding: 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1px dashed rgba(253, 186, 116, 0.6); color: #fdba74; margin: 6px 0 12px; user-select: all; }
+.au-code .pv-btn { width: 100%; margin-top: 8px; }
+.au-cloud { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
+.au-cloud small { flex: 1; font-size: 0.8rem !important; color: var(--pv-soft); }
+.au-cloud .au-link { padding: 0; font-size: 0.82rem; }
+.au-del { display: grid; gap: 8px; padding: 12px; border-radius: 14px; border: 1px solid rgba(252, 165, 165, 0.35); background: rgba(239, 68, 68, 0.07); }
+.au-del small { line-height: 1.4; }
+.au-danger { background: #dc2626 !important; color: #fff !important; border: 0; }
+.au-prof input { width: 100%; }
+.au-priv { z-index: 70; }
+.au-ptext { line-height: 1.55; font-size: 0.92rem; color: #dbe2ef; }
+.au-ptext h2 { font-family: var(--pv-serif); font-weight: 400; font-size: 1.25rem; margin: 0 0 10px; }
+.au-ptext p { margin: 0 0 10px; }

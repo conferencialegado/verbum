@@ -9,6 +9,38 @@ const AUTH = {
   logged: () => !!(data.account && data.account.login),
 };
 
+
+const CONTACT = (window.VERBUM_CONFIG && VERBUM_CONFIG.contactEmail) || '';
+const fmtCode = c => String(c || '').replace(/(.{4})(?=.)/g, '$1-');
+function codeHtml(code, gateMode) {
+  return `
+    <div class="au-card au-code">
+      <div class="au-key">🔑</div>
+      <h1>Seu código de recuperação</h1>
+      <p>Se um dia você esquecer a senha, é com este código que você cria uma nova. <b>Anote ou tire um print</b> e guarde num lugar seguro.</p>
+      <div class="au-codebox">${esc(fmtCode(code))}</div>
+      <button class="pv-btn ghost" data-au="code-copy">Copiar código</button>
+      <button class="pv-btn accent" data-au="${gateMode ? 'code-done' : 'close-code'}">Já guardei</button>
+    </div>`;
+}
+const PRIVACY = `
+  <h2>Termos de uso e Política de Privacidade</h2>
+  <p><b>O que é o Verbum.</b> Um app gratuito para pastores e líderes cristãos: Bíblia, esboços, agenda, devocionais, conversas e mural.</p>
+  <p><b>Quais dados guardamos.</b> Seu nome, e-mail, foto e bio; sua senha guardada de forma protegida (nunca em texto aberto); sua agenda, esboços, anotações e progresso nos devocionais (cópia de segurança); mensagens, grupos, amizades e publicações do mural; a inscrição de notificações do aparelho.</p>
+  <p><b>Para que usamos.</b> Somente para o app funcionar: entrar na sua conta, levar seus dados para outro aparelho, entregar mensagens e lembretes. Não vendemos nem compartilhamos seus dados com anunciantes.</p>
+  <p><b>Onde ficam.</b> Nos servidores da Cloudflare. O app fica no GitHub Pages. Quando você pergunta algo ao Lumen, um resumo da sua agenda, esboços e conversas é enviado à IA da Cloudflare só para gerar a resposta, sem ser guardado por ela.</p>
+  <p><b>Quem vê o quê.</b> Agenda, esboços e anotações: só você. Mensagens: as pessoas da conversa ou do grupo. Mural: seus amigos no Verbum.</p>
+  <p><b>Seus direitos (LGPD).</b> Você pode ver e corrigir seus dados no Perfil e excluir sua conta a qualquer momento em Perfil → Excluir minha conta, o que apaga seu perfil, publicações e cópia de segurança. Mensagens que você enviou em grupos podem continuar visíveis para os outros participantes.</p>
+  <p><b>Boa convivência.</b> Não publique conteúdo ofensivo, ilegal ou que não seja seu. Contas que fizerem isso podem ser removidas. Textos de devocionais publicados por autores precisam ter autorização.</p>
+  <p><b>Contato.</b> ${CONTACT ? `Dúvidas sobre privacidade: <b>${CONTACT}</b>.` : 'Dúvidas sobre privacidade: fale com o responsável pelo Verbum.'}</p>`;
+const privBox = document.createElement('div');
+privBox.className = 'au-sheet au-priv';
+privBox.hidden = true;
+document.body.appendChild(privBox);
+function openPrivacy() { privBox.hidden = false; privBox.innerHTML = `<section class="au-prof"><header><b>Privacidade</b><button data-au="pclose" aria-label="Fechar">✕</button></header><div class="au-ptext">${PRIVACY}</div></section>`; }
+privBox.addEventListener('click', e => { if (e.target === privBox || e.target.closest('[data-au=pclose]')) { privBox.hidden = true; privBox.innerHTML = ''; } });
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
+
 // ---------- Tela de entrada ----------
 const gate = document.createElement('div');
 gate.className = 'au-gate';
@@ -19,6 +51,21 @@ const AS = { mode: 'signup', err: '', busy: false };
 function gateHtml() {
   const demo = G.base() === 'demo:';
   const su = AS.mode === 'signup';
+  if (AS.code) return codeHtml(AS.code, true);
+  if (AS.mode === 'reset') return `
+    <div class="au-card">
+      <h1>Criar nova senha</h1>
+      <p>Use o <b>código de recuperação</b> que o Verbum mostrou quando você criou a conta (fica também em Perfil → Código de recuperação, no aparelho onde você já entrou).</p>
+      <form id="au-form" autocomplete="on">
+        <label>E-mail<input id="au-login" type="email" autocomplete="email" inputmode="email" placeholder="voce@email.com" value="${esc(AS.login || '')}"></label>
+        <label>Código de recuperação<input id="au-code" autocapitalize="characters" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX"></label>
+        <label>Nova senha<input id="au-pass" type="password" autocomplete="new-password" placeholder="Pelo menos 6 caracteres"></label>
+        ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
+        <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : 'Salvar nova senha e entrar'}</button>
+      </form>
+      <p class="au-fine">Perdeu o código? Peça ajuda ao responsável pelo Verbum${CONTACT ? ` em <b>${esc(CONTACT)}</b>` : ''}.</p>
+      <button class="au-switch" data-au="to-login">← Voltar para <b>Entrar</b></button>
+    </div>`;
   return `
     <div class="au-card">
       <div class="au-logo"><svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="13" fill="#f97316"/><path d="M24 16c-3.2-2.6-7.4-3.2-11.5-2.2v19.4c4.1-1 8.3-.4 11.5 2.2 3.2-2.6 7.4-3.2 11.5-2.2V13.8C31.4 12.8 27.2 13.4 24 16z" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/><path d="M24 16v19.4" stroke="#fff" stroke-width="2.4"/></svg></div>
@@ -32,14 +79,24 @@ function gateHtml() {
         ${AS.err ? `<div class="au-err">${esc(AS.err)}</div>` : ''}
         <button class="pv-btn accent" type="submit" ${AS.busy ? 'disabled' : ''}>${AS.busy ? 'Aguarde…' : su ? 'Criar conta' : 'Entrar'}</button>
       </form>
+      ${su ? '' : '<button class="au-link" data-au="forgot" style="margin:12px auto 0;display:block">Esqueci minha senha</button>'}
       <button class="au-switch" data-au="switch">${su ? 'Já tenho conta · <b>Entrar</b>' : 'Ainda não tenho conta · <b>Criar conta</b>'}</button>
+      ${su ? '<p class="au-fine">Ao criar a conta, você concorda com os <button class="au-inline" data-au="privacy">Termos e a Política de Privacidade</button>.</p>' : ''}
     </div>`;
 }
 function showGate() { gate.hidden = false; gate.innerHTML = gateHtml(); document.body.classList.add('au-on'); }
 function hideGate() { gate.hidden = true; gate.innerHTML = ''; document.body.classList.remove('au-on'); }
 
-gate.addEventListener('click', e => {
-  if (e.target.closest('[data-au=switch]')) { AS.mode = AS.mode === 'signup' ? 'login' : 'signup'; AS.err = ''; showGate(); }
+gate.addEventListener('click', async e => {
+  const b = e.target.closest('[data-au]');
+  if (!b) return;
+  const a = b.dataset.au;
+  if (a === 'switch') { AS.mode = AS.mode === 'signup' ? 'login' : 'signup'; AS.err = ''; showGate(); }
+  else if (a === 'forgot') { AS.mode = 'reset'; AS.err = ''; showGate(); }
+  else if (a === 'to-login') { AS.mode = 'login'; AS.err = ''; showGate(); }
+  else if (a === 'privacy') openPrivacy();
+  else if (a === 'code-copy') { b.textContent = (await copyText(fmtCode(AS.code))) ? 'Copiado ✓' : 'Anote o código acima'; }
+  else if (a === 'code-done') { AS.code = ''; hideGate(); render(); }
 });
 gate.addEventListener('submit', async e => {
   e.preventDefault();
@@ -49,12 +106,18 @@ gate.addEventListener('submit', async e => {
   const name = nameEl ? nameEl.value.trim() : '';
   AS.login = login;
   if (AS.mode === 'signup' && !name) { AS.err = 'Escreva seu nome.'; showGate(); return; }
+  const codeEl = document.getElementById('au-code');
   AS.busy = true; AS.err = ''; showGate();
   try {
     const p = profile();
+    const prevUid = (data.account || {}).uid;
     const out = AS.mode === 'signup'
       ? await AUTH.call('signup', { login, password, name, color: p.color, uid: (data.account || {}).uid, device: G.device() })
-      : await AUTH.call('login', { login, password });
+      : AS.mode === 'reset'
+        ? await AUTH.call('reset', { login, password, code: codeEl ? codeEl.value : '' })
+        : await AUTH.call('login', { login, password });
+    // Outra pessoa entrando neste aparelho: não mistura os dados pessoais
+    if (AS.mode !== 'signup' && data._cloud && data._cloud.uid && data._cloud.uid !== out.uid) await cloudLogout();
     try { localStorage.setItem('verbum:device', out.key); } catch { /* ignora */ }
     data.account = { uid: out.uid, login: login.toLowerCase(), registered: false };
     if (name) p.name = name;
@@ -63,15 +126,19 @@ gate.addEventListener('submit', async e => {
     // Traz o perfil da conta (importante ao entrar em outro aparelho)
     try {
       const acc = await U.call('me');
-      if (acc.profile && (AS.mode === 'login' || out.adopted || !name)) {
+      if (acc.profile && (AS.mode !== 'signup' || out.adopted || !name)) {
         p.name = acc.profile.name; p.photo = acc.profile.photo || ''; p.bio = acc.profile.bio || ''; p.color = acc.profile.color || p.color;
       }
       data.account.registered = true; data.account.regName = p.name; data.account.regColor = p.color;
       save();
     } catch { /* segue com o que tem */ }
     await U.sync().catch(() => {});
+    if (out.recovery) data.account.recovery = out.recovery;
+    save();
+    await cloudSync({ adopt: AS.mode === 'signup' || prevUid === out.uid }).catch(() => {});
     resubscribePush();
     AS.busy = false;
+    if (out.recovery) { AS.code = out.recovery; showGate(); render(); return; }
     hideGate();
     render();
   } catch (err) {
@@ -117,11 +184,20 @@ function profileHtml() {
           <input id="au-old" type="password" placeholder="Senha atual" autocomplete="current-password">
           <input id="au-new" type="password" placeholder="Nova senha (mín. 6)" autocomplete="new-password">
           <button class="pv-btn ghost sm" data-au="pw-save">Salvar nova senha</button>` : '<button class="au-link" data-au="pw">Alterar senha</button>'}
+        <div class="au-cloud"><span>☁️</span><small>${esc(cloudStatus())}</small><button class="au-link" data-au="cloud-now">Salvar agora</button></div>
+        ${PS.rc ? `
+          <input id="au-rpass" type="password" placeholder="Sua senha" autocomplete="current-password">
+          <button class="pv-btn ghost sm" data-au="rc-new">Gerar novo código de recuperação</button>` : `<button class="au-link" data-au="rc">Código de recuperação${(data.account || {}).recovery ? '' : ' (gerar)'}</button>`}
+        <button class="au-link" data-au="privacy">Privacidade e termos</button>
         <button class="au-link danger" data-au="logout">Sair da conta</button>
+        ${PS.del ? `
+          <div class="au-del"><b>Excluir conta para sempre?</b><small>Apaga seu perfil, amizades, publicações e a cópia na nuvem. Não dá para desfazer.</small>
+          <input id="au-dpass" type="password" placeholder="Digite sua senha para confirmar" autocomplete="current-password">
+          <button class="pv-btn sm au-danger" data-au="del-go">Excluir minha conta</button></div>` : '<button class="au-link danger" data-au="del" style="opacity:.7">Excluir minha conta</button>'}
       </div>
     </section>`;
 }
-function openProfile() { PS.msg = ''; sheet.hidden = false; sheet.innerHTML = profileHtml(); }
+function openProfile() { PS.msg = ''; PS.rc = false; PS.del = false; sheet.hidden = false; sheet.innerHTML = profileHtml(); }
 function closeProfile() { sheet.hidden = true; sheet.innerHTML = ''; }
 
 async function squarePhoto(file) {
@@ -157,8 +233,37 @@ sheet.addEventListener('click', async e => {
     try { await AUTH.call('password', { login: data.account.login, password: document.getElementById('au-old').value, newPassword: document.getElementById('au-new').value }); PS.msg = 'Senha alterada ✓'; PS.pw = false; }
     catch (err) { PS.msg = err.message; }
     sheet.innerHTML = profileHtml();
+  } else if (a === 'cloud-now') { PS.msg = ''; await cloudSync(); sheet.innerHTML = profileHtml(); }
+  else if (a === 'privacy') openPrivacy();
+  else if (a === 'rc') {
+    if ((data.account || {}).recovery) { sheet.innerHTML = `<section class="au-prof">${codeHtml(data.account.recovery, false)}<button class="au-link" data-au="rc-renew" style="margin:10px auto;display:block">Gerar um código novo</button></section>`; }
+    else { PS.rc = true; sheet.innerHTML = profileHtml(); }
+  } else if (a === 'rc-renew') { PS.rc = true; sheet.innerHTML = profileHtml(); }
+  else if (a === 'code-copy') { b.textContent = (await copyText(fmtCode(data.account.recovery))) ? 'Copiado ✓' : 'Anote o código acima'; }
+  else if (a === 'close-code') { sheet.innerHTML = profileHtml(); }
+  else if (a === 'rc-new') {
+    try {
+      const out = await AUTH.call('recovery', { login: data.account.login, password: document.getElementById('au-rpass').value });
+      data.account.recovery = out.recovery; save(); PS.rc = false;
+      sheet.innerHTML = `<section class="au-prof">${codeHtml(out.recovery, false)}</section>`;
+    } catch (err) { PS.msg = err.message; sheet.innerHTML = profileHtml(); }
+  } else if (a === 'del') { PS.del = true; sheet.innerHTML = profileHtml(); }
+  else if (a === 'del-go') {
+    const pass = document.getElementById('au-dpass').value;
+    if (!confirm('Tem certeza? Sua conta será excluída para sempre.')) return;
+    try {
+      await AUTH.call('delete', { login: data.account.login, password: pass });
+      data.account = null;
+      await cloudLogout();
+      data.groups = []; data.profile = { color: p.color }; save();
+      try { localStorage.removeItem('verbum:device'); } catch { /* ignora */ }
+      U.me = null; U.tl = null;
+      Object.keys(G.cache).forEach(k => delete G.cache[k]);
+      closeProfile(); AS.mode = 'signup'; showGate(); render();
+    } catch (err) { PS.msg = err.message; sheet.innerHTML = profileHtml(); }
   } else if (a === 'logout') {
-    if (!confirm('Sair da sua conta neste aparelho?')) return;
+    if (!confirm('Sair da sua conta neste aparelho? Sua agenda e seus esboços ficam salvos na conta.')) return;
+    await cloudLogout();
     data.account = null; data.groups = []; data.profile = { color: p.color }; save();
     try { localStorage.removeItem('verbum:device'); } catch { /* ignora */ }
     U.me = null; U.tl = null;

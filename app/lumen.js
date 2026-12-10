@@ -13,6 +13,7 @@ const LUMEN_GUIDE = `GUIA DO APP Verbum:
 - Comunidade > Conversas: "＋" envia seu link de amizade pelo WhatsApp, pede amizade por e-mail ou cria grupo escolhendo amigos; mensagens chegam em tempo real.
 - Comunidade > Mural: publicar frase, foto ou "frase na foto"; curtir e compartilhar.
 - Avisos: pedidos de amizade (aceitar/recusar), convites para devocionais, lembretes; "Ativar notificações" liga as notificações no celular (no iPhone, instale pela Tela de Início).
+- Lumen: além de responder, marca compromissos na agenda (ex.: "marque reunião pastoral amanhã às 20h no Mevam, assunto Cristo") e mostra "Desfazer".
 - Perfil: toque na sua foto no topo para trocar foto, nome, bio, senha ou sair.`;
 
 function lumenContext() {
@@ -37,6 +38,7 @@ function lumenContext() {
   return [
     `AGORA: ${now.toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`,
     `PESSOA: ${profile().name || 'sem nome'}${profile().bio ? ` · ${profile().bio}` : ''}`,
+    `TIPOS DE AGENDA: ${EVENT_TYPES.map(t => `${t.id}=${t.label}`).join(', ')}`,
     `AGENDA (próximos 45 dias):\n${ev.join('\n') || '- nada marcado'}`,
     `ESBOÇOS (mais recentes):\n${notes.join('\n') || '- nenhum'}`,
     `DEVOCIONAIS:\n${devos.join('\n')}`,
@@ -48,9 +50,99 @@ function lumenContext() {
   ].join('\n\n');
 }
 
+
+// ---------- Marcar na agenda ----------
+const LM_WEEK = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
+const lmPad = n => String(n).padStart(2, '0');
+const lmISO = d => `${d.getFullYear()}-${lmPad(d.getMonth() + 1)}-${lmPad(d.getDate())}`;
+const lmCap = x => x ? x.charAt(0).toLocaleUpperCase('pt-BR') + x.slice(1) : x;
+const lmType = t => { const x = norm(t || ''); return /prega|culto|ministra|santa ceia|batismo/.test(x) ? 'pregacao' : /viage|miss/.test(x) ? 'missao' : /reuni|pastor|lider|conselho|encontro/.test(x) ? 'pastoral' : 'externa'; };
+
+// Entende pedidos como “marque reunião pastoral amanhã às 20h no Mevam, assunto Cristo”
+function lumenParseEvent(q) {
+  const t = norm(q);
+  if (!/\b(marc|marq|agend|coloc|adicion|anot|lembr|cri[ae]r?\b|bot[ae]\b)/.test(t) || /\b(como|onde)\b/.test(t)) return null;
+  if (!/(hoje|amanha|segunda|terca|quarta|quinta|sexta|sabado|domingo|\bdia \d|\d{1,2}\/\d{1,2}|\d{1,2}\s*(h|:|horas?)\b|meio.dia)/.test(t)) return null;
+  let rest = ` ${q.replace(/\s+/g, ' ').trim()} `;
+  const cut = re => { const m = rest.match(re); if (m) rest = rest.replace(m[0], ' '); return m; };
+  // assunto
+  let notes = '';
+  const mn = cut(/[,.;]?\s*(?:com o |com a )?(?:assunto|tema|pauta)\s*(?:[:é-]|ser[áa])?\s*(.+)$/i) || cut(/[,.;]?\s*(?:para |pra )?(?:tratar|falar|conversar)\s+(.+)$/i) || cut(/[,.;]?\s+sobre\s+(.+)$/i);
+  if (mn) notes = mn[0].trim().replace(/^[,.;]\s*/, '').replace(/^(com o |com a )/i, '').replace(/^(assunto|tema|pauta)\s*(:|é|-)?\s*/i, '').replace(/^(para|pra)\s+/i, '').replace(/^sobre\s+/i, '').replace(/[.!]+$/, '').trim();
+  // hora
+  let hh = null, mm = 0;
+  const mt = cut(/\s(?:às|as|a partir das|das)?\s*(\d{1,2})(?:\s*(?::|h)\s*(\d{2})|\s*h(?:oras?)?\b|\s*horas?\b)(?:\s*(da manhã|da manha|da tarde|da noite))?/i);
+  const mnoon = !mt && cut(/\s(?:ao |às |as )?(meio[- ]dia|meia[- ]noite)(?=[\s,.;!?]|$)/i);
+  if (mnoon) { hh = /meio/i.test(mnoon[1]) ? 12 : 0; }
+  if (mt) { hh = +mt[1]; mm = +(mt[2] || 0); if (mt[3] && /tarde|noite/i.test(mt[3]) && hh < 12) hh += 12; }
+  // data
+  const now = new Date();
+  let day = null;
+  const md = cut(/\s(?:depois de amanhã|depois de amanha)(?=[\s,.;!?]|$)/i) ? 2 : null;
+  if (md !== null) day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+  else if (cut(/\s(?:amanhã|amanha)(?=[\s,.;!?]|$)/i)) day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  else if (cut(/\s(?:hoje)(?=[\s,.;!?]|$)/i)) day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  else {
+    const mdm = cut(/\s(?:dia\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/i);
+    const mdd = !mdm && cut(/\s(?:no\s+)?dia\s+(\d{1,2})\b/i);
+    const mw = !mdm && !mdd && cut(/\s(?:na|no|nesta|neste|próxima|proxima|próximo|proximo)?\s*(segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo)(?:-feira)?(?=[\s,.;!?]|$)/i);
+    if (mdm) { const y = mdm[3] ? (+mdm[3] < 100 ? 2000 + +mdm[3] : +mdm[3]) : now.getFullYear(); day = new Date(y, +mdm[2] - 1, +mdm[1]); if (!mdm[3] && day < new Date(now.getFullYear(), now.getMonth(), now.getDate())) day.setFullYear(y + 1); }
+    else if (mdd) { day = new Date(now.getFullYear(), now.getMonth(), +mdd[1]); if (day < new Date(now.getFullYear(), now.getMonth(), now.getDate())) day.setMonth(day.getMonth() + 1); }
+    else if (mw) { const w = LM_WEEK.indexOf(norm(mw[1])); day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); let k = (w - day.getDay() + 7) % 7; day.setDate(day.getDate() + k); }
+  }
+  if (hh === null) return { ask: true };
+  if (!day) { day = new Date(now.getFullYear(), now.getMonth(), now.getDate()); if (day.getTime() + (hh * 60 + mm) * 60000 < +now) day.setDate(day.getDate() + 1); }
+  // comando, local e título
+  rest = rest.replace(/^\s*(?:lumen[,]?\s*)?(?:por favor[,]?\s*)?(?:me\s+)?(?:marque|marca|marcar|agende|agenda|agendar|coloque|coloca|colocar|adicione|adiciona|adicionar|anote|anota|crie|cria|bota|bote)\s+(?:pra mim\s+|para mim\s+)?(?:na (?:minha )?agenda\s*)?(?:(?:uma|um|o|a)\s+)?/i, ' ')
+    .replace(/\s(?:na (?:minha )?agenda)\b/i, ' ').replace(/\s(?:pra mim|para mim)\b/i, ' ').replace(/\s+/g, ' ').trim().replace(/^[,.;-]+|[,.;-]+$/g, '').trim();
+  let title = rest, place = '';
+  const mp = rest.match(/^(.*?)\s+(?:no|na|em)\s+(.+)$/i);
+  if (mp && mp[1].trim()) { title = mp[1].trim(); place = mp[2].trim(); }
+  title = title.replace(/[,.;]+$/, '').trim();
+  const type = lmType(title);
+  if (!title) title = typeOf(type).label;
+  return { titulo: lmCap(title), data: lmISO(day), hora: `${lmPad(hh)}:${lmPad(mm)}`, local: place.replace(/[,.;]+$/, ''), assunto: lmCap(notes), tipo: type, lembrete: 60 };
+}
+
+// Cria o compromisso a partir do pedido (do Lumen na IA ou do leitor local)
+function lumenAddEvent(o) {
+  if (!o || !/^\d{4}-\d{2}-\d{2}$/.test(o.data || '') || !/^\d{1,2}:\d{2}$/.test(o.hora || '')) return null;
+  const at = new Date(`${o.data}T${o.hora.padStart(5, '0')}`).getTime();
+  if (!Number.isFinite(at)) return null;
+  const type = EVENT_TYPES.some(t => t.id === o.tipo) ? o.tipo : lmType(o.titulo);
+  const remind = [0, 15, 30, 60, 120, 1440].includes(Number(o.lembrete)) ? Number(o.lembrete) : 60;
+  const ev = {
+    id: uid(), type, title: String(o.titulo || typeOf(type).label).trim().slice(0, 120), at,
+    place: String(o.local || '').trim().slice(0, 120), address: String(o.endereco || '').trim().slice(0, 200),
+    notes: String(o.assunto || '').trim().slice(0, 400), remind,
+  };
+  data.events.push(ev);
+  save();
+  try { checkReminders(); } catch { /* ok */ }
+  try { window.VerbumPush && window.VerbumPush.sync && window.VerbumPush.sync(); } catch { /* ok */ }
+  return ev.id;
+}
+
+const lmWhen = at => { const d = new Date(at); const h = d.getMinutes() ? `${d.getHours()}h${lmPad(d.getMinutes())}` : `${d.getHours()}h`; const today = new Date(); const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 864e5); return `${diff === 0 ? 'hoje' : diff === 1 ? 'amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })} às ${h}`; };
+function lumenEvCard(m) {
+  const e = data.events.find(x => x.id === m.ev);
+  if (!e) return `<div class="lm-ev off">Compromisso removido da agenda.</div>`;
+  const head = (e.place && !norm(e.title).includes(norm(e.place)) ? `${e.title} - ${e.place}` : e.title).toLocaleUpperCase('pt-BR');
+  return `<div class="lm-ev" style="--c:${typeOf(e.type).color}">
+    <span class="lm-ev-ok">✓ Na sua agenda</span>
+    <b>${esc(head)}</b><small>${esc(lmWhen(e.at))}${e.notes ? ` · ${esc(e.notes)}` : ''}</small>
+    <div class="lm-ev-act"><button data-lm="ev-open">Ver na agenda</button><button data-lm="ev-undo" data-id="${e.id}">Desfazer</button></div>
+  </div>`;
+}
+
 // Respostas locais (demonstração, sem internet ou sem limite de IA)
 function lumenLocal(q) {
   const t = norm(q);
+  let pe = lumenParseEvent(q);
+  if (!pe && LUMEN.pending && /\d{1,2}\s*(h|:|horas?)|meio.dia/.test(t)) pe = lumenParseEvent(`${LUMEN.pending} ${q}`);
+  LUMEN.pending = pe && pe.ask ? q : '';
+  if (pe && pe.ask) return 'Claro! Para que horas eu marco? Ex.: “amanhã às 20h”.';
+  if (pe) return { text: `Pronto! Marquei **${pe.titulo}**${pe.local ? ` no ${pe.local}` : ''} e vou te lembrar 1 hora antes.`, ev: pe };
   const now = new Date();
   const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const evs = data.events.slice().sort((a, b) => a.at - b.at);
@@ -120,8 +212,17 @@ async function lumenAsk(q) {
   } else {
     await new Promise(r => setTimeout(r, 700));
   }
-  if (!answer) answer = lumenLocal(q);
-  data.lumen.push({ role: 'assistant', content: answer, at: Date.now() });
+  let evReq = null;
+  if (answer) {
+    const mb = answer.match(/\[\[AGENDA\]\]\s*(\{[\s\S]*?\})/);
+    if (mb) { try { evReq = JSON.parse(mb[1]); } catch { evReq = null; } }
+    answer = answer.replace(/\[\[AGENDA\]\][\s\S]*$/, '').trim();
+    if (!answer && evReq) answer = 'Pronto! Marquei na sua agenda.';
+  }
+  if (!answer) { const loc = lumenLocal(q); if (typeof loc === 'string') answer = loc; else { answer = loc.text; evReq = loc.ev; } }
+  const msg = { role: 'assistant', content: answer, at: Date.now() };
+  if (evReq) { const id = lumenAddEvent(evReq); if (id) msg.ev = id; else msg.content += '\n\n(Não consegui entender a data e a hora. Pode repetir, por exemplo: “amanhã às 20h”?)'; }
+  data.lumen.push(msg);
   data.lumen = data.lumen.slice(-40);
   save();
   LUMEN.busy = false;
@@ -175,7 +276,7 @@ lumenBox.className = 'lm-bg';
 lumenBox.hidden = true;
 document.body.appendChild(lumenBox);
 
-const LUMEN_SUGGEST = ['O que tenho hoje na agenda?', 'Resuma meu esboço mais recente', 'Tenho mensagens não lidas?', 'Qual meu próximo devocional?', 'Como crio um grupo?', 'Explique Romanos 8:28'];
+const LUMEN_SUGGEST = ['O que tenho hoje na agenda?', 'Marque reunião pastoral amanhã às 20h no Mevam, assunto Cristo', 'Resuma meu esboço mais recente', 'Tenho mensagens não lidas?', 'Qual meu próximo devocional?', 'Como crio um grupo?', 'Explique Romanos 8:28'];
 
 function lumenRender() {
   if (!LUMEN.open) { lumenBox.hidden = true; lumenBox.innerHTML = ''; document.body.classList.remove('lm-on'); return; }
@@ -196,7 +297,7 @@ function lumenRender() {
       <div class="lm-body" id="lm-body">
         ${msgs.length ? msgs.map((m, i) => m.role === 'user'
           ? `<div class="lm-q">${esc(m.content)}</div>`
-          : `<div class="lm-a"><span class="lm-orb sm"></span><div><div class="lm-text">${lumenMd(m.content)}</div>
+          : `<div class="lm-a"><span class="lm-orb sm"></span><div><div class="lm-text">${lumenMd(m.content)}</div>${m.ev ? lumenEvCard(m) : ''}
               <button class="lm-speak" data-lm="speak" data-i="${i}">🔊 Ouvir</button></div></div>`).join('')
           : `<div class="lm-hello">
               <span class="lm-orb big"></span>
@@ -229,6 +330,8 @@ lumenBox.addEventListener('click', e => {
   else if (a === 'ask') lumenAsk(b.dataset.q);
   else if (a === 'mic') lumenMic();
   else if (a === 'speak') lumenSpeak(+b.dataset.i);
+  else if (a === 'ev-undo') { data.events = data.events.filter(x => x.id !== b.dataset.id); save(); try { window.VerbumPush && window.VerbumPush.sync && window.VerbumPush.sync(); } catch { /* ok */ } lumenRender(); if (state.tab === 'agenda') render(); }
+  else if (a === 'ev-open') { LUMEN.open = false; lumenRender(); state.tab = 'agenda'; state.note = null; render(); window.scrollTo(0, 0); }
 });
 lumenBox.addEventListener('submit', e => {
   e.preventDefault();
@@ -259,7 +362,7 @@ homeView = function () {
   const card = `
     <button class="lm-card" data-action="lumen-open">
       <span class="lm-orb"></span>
-      <span style="flex:1;text-align:left"><b>Pergunte ao Lumen</b><small>“O que tenho hoje?” · “Resuma meu esboço” · fale pelo microfone</small></span>
+      <span style="flex:1;text-align:left"><b>Pergunte ao Lumen</b><small>“O que tenho hoje?” · “Marque uma reunião amanhã às 20h” · fale pelo microfone</small></span>
       <span class="lm-chev">›</span>
     </button>`;
   return html.replace('<article class="pv-vod">', `${card}<article class="pv-vod">`);

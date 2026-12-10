@@ -2,5 +2,7 @@
 window.VERBUM_CONFIG = {
   appUrl: 'https://conferencialegado.github.io/verbum/',
   pushUrl: '',
+  // E-mail que aparece em "Esqueci minha senha" e na Política de Privacidade
+  contactEmail: '',
   vapidPublicKey: 'BCRnd6Ug5W_fQPPmGdFqfcVoK4DkdNq6jlLlkRgyODfuidJVYTA006xMteuRi5unpTDYEoVIlEa28TXuaQCov8Y'
 };

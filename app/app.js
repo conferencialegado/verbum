@@ -1442,11 +1442,15 @@ function checkReminders() {
       data.notified[e.id] = true;
       changed = true;
       const t = typeOf(e.type).label;
-      const body = `${t} · ${fmtHour(e.at)}${e.place ? ` · ${e.place}` : ''}`;
-      data.notices.unshift({ id: uid(), title: e.title, body, at: now, read: false });
+      const nm = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const head = (e.place && !nm(e.title).includes(nm(e.place)) ? `${e.title} - ${e.place}` : e.title).toLocaleUpperCase('pt-BR');
+      const sameDay = new Date(e.at).toDateString() === new Date(now).toDateString();
+      const ntitle = `${head} | ${sameDay ? 'hoje' : new Date(e.at).toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '')} às ${(d => d.getMinutes() ? `${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}` : `${d.getHours()}h`)(new Date(e.at))}`;
+      const body = (e.notes || '').trim() || t;
+      data.notices.unshift({ id: uid(), title: ntitle, body, at: now, read: false });
       const pushOn = window.VerbumPush && window.VerbumPush.active();
       if (!pushOn && 'Notification' in window && Notification.permission === 'granted') {
-        try { new Notification(e.title, { body }); } catch (err) { /* navegador sem suporte */ }
+        try { new Notification(ntitle, { body }); } catch (err) { /* navegador sem suporte */ }
       }
     }
   });

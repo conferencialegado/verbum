@@ -57,15 +57,19 @@
         const created = parseInt(String(e.id).slice(0, -5), 36);
         let fireAt = e.at - (Number(e.remind) || 0) * 60000;
         if (Number.isFinite(created) && created > fireAt && created < e.at) fireAt = created;
-        const lead = name ? `${name}, você tem` : 'Você tem';
+        // Título objetivo: NOME DA AGENDA - LOCAL | hoje às 20h · corpo: o assunto
+        const title = (e.title || '').trim();
         const where = (e.place || '').trim();
+        const n = x => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const head = (where && !n(title).includes(n(where)) ? `${title} - ${where}` : title).toLocaleUpperCase('pt-BR');
         const notes = (e.notes || '').trim();
-        const body = [where, (e.title || '').trim()].filter(Boolean).join(' · ') + (notes ? `. ${notes}` : '');
+        const kind = (typeof typeOf === 'function' ? typeOf(e.type).label : '') || '';
+        const body = notes || [kind, (e.address || '').trim()].filter(Boolean).join(' · ') || 'Toque para ver na agenda';
         return {
           id: e.id,
           fireAt,
-          title: `${lead} agenda ${whenLabel(e.at, fireAt)}`,
-          body: body.replace(/\.\./g, '.'),
+          title: `${head} | ${whenLabel(e.at, fireAt)}`.slice(0, 120),
+          body: body.slice(0, 280),
           url: './index.html#agenda',
           tag: `ev-${e.id}`,
         };
@@ -142,12 +146,13 @@
   }
 
   async function disable() {
+    let endpoint = '';
     try {
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.getSubscription();
-      if (sub) await sub.unsubscribe();
+      if (sub) { endpoint = sub.endpoint; await sub.unsubscribe(); }
     } catch { /* ignora */ }
-    try { await call('unsubscribe', {}); } catch { /* ignora */ }
+    try { await call('unsubscribe', { endpoint }); } catch { /* ignora */ }
     ls.del(K.on);
   }
 

@@ -64,3 +64,13 @@ body.lm-on { overflow: hidden; }
 .lm-mic.rec { background: #ef4444; animation: lm-pulse 1s infinite; }
 .lm-send { background: linear-gradient(135deg, #f97316, #ec4899); color: #fff; font-size: 1rem; }
 .lm-send:disabled { opacity: 0.5; }
+
+/* Compromisso marcado pelo Lumen */
+.lm-ev { margin-top: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-left: 4px solid var(--c, #7c9cff); display: grid; gap: 3px; }
+.lm-ev.off { opacity: .6; font-size: 13px; border-left-color: #888; }
+.lm-ev-ok { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #6ee7a8; font-weight: 600; }
+.lm-ev b { font-size: 14px; letter-spacing: .02em; }
+.lm-ev small { opacity: .75; font-size: 13px; }
+.lm-ev-act { display: flex; gap: 8px; margin-top: 8px; }
+.lm-ev-act button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.lm-ev-act button:first-child { background: rgba(124,156,255,.18); border-color: transparent; }

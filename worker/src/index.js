@@ -43,6 +43,27 @@ function cleanItems(list) {
 }
 
 export class Device extends DurableObject {
+  async subs() {
+    const store = this.ctx.storage;
+    let list = await store.get('subs');
+    if (!list) { const one = await store.get('sub'); list = one ? [one] : []; }
+    return list;
+  }
+
+  // Envia para todos os aparelhos da conta; remove os que não existem mais
+  async sendAll(msg) {
+    const list = await this.subs();
+    let best = 0;
+    const keep = [];
+    for (const sub of list) {
+      const status = await sendPush(sub, msg, this.env);
+      if (status !== 404 && status !== 410) keep.push(sub);
+      if (status >= 200 && status < 300) best = status; else if (!best) best = status;
+    }
+    if (keep.length !== list.length) await this.ctx.storage.put('subs', keep);
+    return best;
+  }
+
   async fetch(req) {
     const { action, payload } = await req.json();
     const store = this.ctx.storage;
@@ -50,7 +71,10 @@ export class Device extends DurableObject {
     if (action === 'subscribe') {
       const sub = cleanSub(payload.sub, this.env);
       if (!sub) return json({ error: 'inscrição inválida' }, 400);
-      await store.put('sub', sub);
+      const list = (await this.subs()).filter(x => x.endpoint !== sub.endpoint);
+      list.push(sub);
+      await store.put('subs', list.slice(-6));
+      await store.delete('sub');
       if (payload.items) await this.saveItems(cleanItems(payload.items));
       await this.reschedule();
       return json({ ok: true });
@@ -60,31 +84,27 @@ export class Device extends DurableObject {
       await this.saveItems(cleanItems(payload.items));
       await this.reschedule();
       const items = (await store.get('items')) || [];
-      return json({ ok: true, scheduled: items.length, hasSub: !!(await store.get('sub')) });
+      return json({ ok: true, scheduled: items.length, hasSub: (await this.subs()).length > 0 });
     }
 
     if (action === 'notify') {
-      const sub = await store.get('sub');
-      if (!sub) return json({ ok: false, status: 0 });
-      const status = await sendPush(sub, {
+      if (!(await this.subs()).length) return json({ ok: false, status: 0 });
+      const status = await this.sendAll({
         title: str(payload.title, 120), body: str(payload.body, 300),
         url: str(payload.url, 300) || './index.html#comunidade', tag: str(payload.tag, 80) || undefined,
-      }, this.env);
-      if (status === 404 || status === 410) await store.delete('sub');
+      });
       return json({ ok: status >= 200 && status < 300, status });
     }
 
     if (action === 'test') {
-      const sub = await store.get('sub');
-      if (!sub) return json({ error: 'aparelho sem notificações ativas' }, 404);
-      const status = await sendPush(sub, {
+      if (!(await this.subs()).length) return json({ error: 'aparelho sem notificações ativas' }, 404);
+      const status = await this.sendAll({
         title: str(payload.title, 120) || 'Verbum',
         body: str(payload.body, 300) || 'Notificações ativadas. Você vai receber os lembretes da sua agenda.',
         url: str(payload.url, 300) || './index.html#avisos',
         tag: 'verbum-teste',
-      }, this.env);
+      });
       await store.put('last', { at: Date.now(), status, title: 'Teste' });
-      if (status === 404 || status === 410) await store.delete('sub');
       return json({ ok: status >= 200 && status < 300, status }, status >= 200 && status < 300 ? 200 : 502);
     }
 
@@ -94,7 +114,8 @@ export class Device extends DurableObject {
       const pending = items.filter(i => sent[i.id] !== i.fireAt).sort((a, b) => a.fireAt - b.fireAt);
       return json({
         ok: true,
-        hasSub: !!(await store.get('sub')),
+        hasSub: (await this.subs()).length > 0,
+        devices: (await this.subs()).length,
         pending: pending.length,
         next: pending[0] ? { at: pending[0].fireAt, title: pending[0].title } : null,
         alarm: await store.getAlarm(),
@@ -103,6 +124,10 @@ export class Device extends DurableObject {
     }
 
     if (action === 'unsubscribe') {
+      if (payload.endpoint) {
+        const list = (await this.subs()).filter(x => x.endpoint !== payload.endpoint);
+        if (list.length) { await store.put('subs', list); await store.delete('sub'); return json({ ok: true, left: list.length }); }
+      }
       await store.deleteAll();
       await store.deleteAlarm();
       return json({ ok: true });
@@ -130,7 +155,7 @@ export class Device extends DurableObject {
     const next = items
       .filter(i => sent[i.id] !== i.fireAt)
       .reduce((min, i) => Math.min(min, i.fireAt), Infinity);
-    if (Number.isFinite(next) && (await store.get('sub'))) {
+    if (Number.isFinite(next) && (await this.subs()).length) {
       await store.setAlarm(Math.max(next, Date.now() + 1000));
     } else {
       await store.deleteAlarm();
@@ -139,18 +164,17 @@ export class Device extends DurableObject {
 
   async alarm() {
     const store = this.ctx.storage;
-    const sub = await store.get('sub');
     const items = (await store.get('items')) || [];
     const sent = (await store.get('sent')) || {};
     const now = Date.now();
-    if (sub) {
+    if ((await this.subs()).length) {
       for (const i of items) {
         if (sent[i.id] === i.fireAt || i.fireAt > now + 5e3) continue;
         sent[i.id] = i.fireAt;
         if (i.fireAt < now - LATE_LIMIT) continue;
-        const status = await sendPush(sub, { title: i.title, body: i.body, url: i.url, tag: i.tag }, this.env);
+        const status = await this.sendAll({ title: i.title, body: i.body, url: i.url, tag: i.tag });
         await store.put('last', { at: Date.now(), status, title: i.title });
-        if (status === 404 || status === 410) { await store.delete('sub'); break; }
+        if (!(await this.subs()).length) break;
       }
       await store.put('sent', sent);
     }
@@ -375,6 +399,7 @@ export class User extends DurableObject {
       return new Response(bin, { headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable', ...CORS } });
     }
     if (action === 'profile') return json({ ok: true, profile });
+    if (action === 'i-wipe') { await st.deleteAll(); return json({ ok: true }); }
 
     // ---- chamadas do dono da conta
     if (action === 'register') {
@@ -387,6 +412,27 @@ export class User extends DurableObject {
 
     if (action === 'me') {
       return json({ ok: true, profile, friends: (await st.get('friends')) || {}, chats: (await st.get('chats')) || {}, requests: (await st.get('requests')) || {}, inbox: ((await st.get('inbox')) || []).slice(-60).reverse() });
+    }
+    // Cofre: cópia na nuvem da agenda, esboços, anotações e progresso (em partes de 500 KB)
+    if (action === 'vault-meta') return json({ ok: true, at: ((await st.get('vaultMeta')) || {}).at || 0 });
+    if (action === 'vault-get') {
+      const meta = await st.get('vaultMeta');
+      if (!meta) return json({ ok: true, at: 0, data: null });
+      const keys = Array.from({ length: meta.n }, (_, i) => `vault:${i}`);
+      const parts = await st.get(keys);
+      return json({ ok: true, at: meta.at, data: keys.map(k => parts.get(k) || '').join('') });
+    }
+    if (action === 'vault-put') {
+      const text = typeof payload.data === 'string' ? payload.data : '';
+      if (!text || text.length > 6e6) return json({ error: 'Backup grande demais (limite de 6 MB). Apague desenhos antigos dos esboços.' }, 413);
+      const old = (await st.get('vaultMeta')) || { n: 0 };
+      const size = 500000;
+      const n = Math.ceil(text.length / size);
+      const put = { vaultMeta: { at: Date.now(), n, size: text.length } };
+      for (let i = 0; i < n; i++) put[`vault:${i}`] = text.slice(i * size, (i + 1) * size);
+      await st.put(put);
+      for (let i = n; i < old.n; i++) await st.delete(`vault:${i}`);
+      return json({ ok: true, at: put.vaultMeta.at });
     }
     if (action === 'inbox-read') {
       const inbox = ((await st.get('inbox')) || []).map(n => ({ ...n, read: true }));
@@ -462,12 +508,36 @@ export class Auth extends DurableObject {
     const st = this.ctx.storage;
     const acc = await st.get('acc');
     if (action === 'lookup') return json({ uid: acc ? acc.uid : null });
+    if (action === 'rate') {
+      // Limite simples por IP (criação de contas e recuperação)
+      const hits = ((await st.get('hits')) || []).filter(t => t > Date.now() - 3600e3);
+      hits.push(Date.now());
+      await st.put('hits', hits);
+      return json({ n: hits.length });
+    }
+    const failsNow = async () => ((await st.get('fails')) || []).filter(t => t > Date.now() - 15 * 60e3);
+    const fail = async () => { const f = await failsNow(); f.push(Date.now()); await st.put('fails', f); };
+    if (action === 'reset') {
+      if (!acc || !acc.rhash) return json({ error: 'E-mail ou código de recuperação incorretos.' }, 401);
+      if ((await failsNow()).length >= 8) return json({ error: 'Muitas tentativas. Espere 15 minutos.' }, 429);
+      const code = String(payload.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if ((await hashPass(code, acc.rsalt)) !== acc.rhash) { await fail(); return json({ error: 'E-mail ou código de recuperação incorretos.' }, 401); }
+      acc.salt = randStr(16);
+      acc.hash = await hashPass(payload.password, acc.salt);
+      const rc = randStr(12, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+      acc.rsalt = randStr(16); acc.rhash = await hashPass(rc, acc.rsalt);
+      await st.put('acc', acc);
+      await st.delete('fails');
+      return json({ ok: true, uid: acc.uid, key: acc.key, recovery: rc });
+    }
     if (action === 'signup') {
       if (acc) return json({ error: 'Já existe uma conta com este e-mail. Toque em Entrar.' }, 409);
       const salt = randStr(16);
-      const rec = { uid: payload.uid, key: payload.key, salt, hash: await hashPass(payload.password, salt), created: Date.now() };
+      const rc = randStr(12, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+      const rsalt = randStr(16);
+      const rec = { uid: payload.uid, key: payload.key, salt, hash: await hashPass(payload.password, salt), rsalt, rhash: await hashPass(rc, rsalt), created: Date.now() };
       await st.put('acc', rec);
-      return json({ ok: true, uid: rec.uid, key: rec.key });
+      return json({ ok: true, uid: rec.uid, key: rec.key, recovery: rc });
     }
     if (action === 'login') {
       if (!acc) return json({ error: 'E-mail ou senha incorretos.' }, 401);
@@ -480,6 +550,16 @@ export class Auth extends DurableObject {
       }
       await st.delete('fails');
       return json({ ok: true, uid: acc.uid, key: acc.key });
+    }
+    if (action === 'recovery' || action === 'delete') {
+      if (!acc) return json({ error: 'E-mail ou senha incorretos.' }, 401);
+      if ((await failsNow()).length >= 8) return json({ error: 'Muitas tentativas. Espere 15 minutos.' }, 429);
+      if ((await hashPass(payload.password, acc.salt)) !== acc.hash) { await fail(); return json({ error: 'Senha incorreta.' }, 401); }
+      if (action === 'delete') { await st.deleteAll(); return json({ ok: true, uid: acc.uid, key: acc.key }); }
+      const rc = randStr(12, 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
+      acc.rsalt = randStr(16); acc.rhash = await hashPass(rc, acc.rsalt);
+      await st.put('acc', acc);
+      return json({ ok: true, recovery: rc });
     }
     if (action === 'password') {
       if (!acc || (await hashPass(payload.old, acc.salt)) !== acc.hash) return json({ error: 'Senha atual incorreta.' }, 401);
@@ -501,6 +581,23 @@ async function authRoute(req, env, url) {
   const password = String(payload.password || '');
   if (password.length < 6 || password.length > 200) return json({ error: 'A senha precisa ter pelo menos 6 caracteres.' }, 400);
   const auth = env.AUTH.get(env.AUTH.idFromName(login));
+  if (action === 'signup' || action === 'reset') {
+    const ip = req.headers.get('CF-Connecting-IP') || 'local';
+    const r = await callDO(env.AUTH.get(env.AUTH.idFromName(`ip:${ip}`)), 'rate', {});
+    if (r.n > 12) return json({ error: 'Muitas tentativas a partir desta internet. Tente de novo em 1 hora.' }, 429);
+  }
+  if (action === 'reset') {
+    const out = await callDO(auth, 'reset', { code: payload.code, password });
+    return json(out, out.error ? (/Muitas/.test(out.error) ? 429 : 401) : 200);
+  }
+  if (action === 'recovery') return auth.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'recovery', payload: { password } }) });
+  if (action === 'delete') {
+    const out = await callDO(auth, 'delete', { password });
+    if (out.error) return json(out, 401);
+    await callDO(userStub(env, out.uid), 'i-wipe', {});
+    try { await env.DEVICE.get(env.DEVICE.idFromName(out.key)).fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'unsubscribe', payload: {} }) }); } catch { /* ok */ }
+    return json({ ok: true });
+  }
   if (action === 'login') return auth.fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'login', payload: { password } }) });
   if (action === 'password') {
     if (String(payload.newPassword || '').length < 6) return json({ error: 'A nova senha precisa ter pelo menos 6 caracteres.' }, 400);
@@ -518,7 +615,7 @@ async function authRoute(req, env, url) {
     const out = await callDO(auth, 'signup', { uid, key, password });
     if (out.error) return json(out, 409);
     if (!adopt) await callDO(userStub(env, uid), 'register', { device: key, name: str(payload.name, 40) || login.split('@')[0], color: str(payload.color, 16) || '#f97316' });
-    return json({ ok: true, uid, key, adopted: adopt });
+    return json({ ok: true, uid, key, adopted: adopt, recovery: out.recovery });
   }
   return json({ error: 'não encontrado' }, 404);
 }
@@ -552,7 +649,11 @@ Responda sempre em português do Brasil, com clareza, carinho pastoral e precis�
 Use APENAS os dados do CONTEXTO para falar da agenda, dos esboços, das conversas, dos devocionais e do perfil da pessoa. Se algo não estiver no contexto, diga com honestidade que não encontrou, sem inventar.
 Para dúvidas sobre como usar o app, use o GUIA DO APP do contexto.
 Para perguntas bíblicas e teológicas, responda com fidelidade às Escrituras, cite referências (livro capítulo:versículo) e, quando houver diferentes posições entre tradições cristãs, apresente-as com respeito.
-Seja breve: no máximo uns 6 parágrafos curtos ou uma lista. Use **negrito** só para destacar o essencial. Nunca invente versículos, datas, nomes ou mensagens.`;
+Seja breve: no máximo uns 6 parágrafos curtos ou uma lista. Use **negrito** só para destacar o essencial. Nunca invente versículos, datas, nomes ou mensagens.
+
+MARCAR NA AGENDA: você PODE marcar compromissos. Quando a pessoa pedir para marcar, agendar, anotar ou colocar algo na agenda, responda com UMA frase curta confirmando (ex.: "Pronto! Marquei a reunião pastoral amanhã às 20h no Mevam.") e, na ÚLTIMA linha, escreva exatamente o marcador [[AGENDA]] seguido de um JSON numa linha só, assim:
+[[AGENDA]]{"titulo":"Reunião pastoral","data":"2026-12-10","hora":"20:00","local":"Mevam","endereco":"","assunto":"Tratar assunto sobre Cristo","tipo":"pastoral","lembrete":60}
+Regras: calcule "data" (AAAA-MM-DD) a partir de AGORA no contexto ("amanhã", "sexta", "dia 15"); "hora" em HH:MM 24h; "tipo" é um dos TIPOS DE AGENDA do contexto; "lembrete" em minutos antes (0, 15, 30, 60, 120 ou 1440; padrão 60); "titulo" curto, sem data nem local; "assunto" é o tema/pauta, se a pessoa disser. Se a pessoa não disser a hora, pergunte a hora e NÃO escreva o marcador. Para vários compromissos, marque um por vez. Nunca escreva o marcador se a pessoa não pediu para marcar.`;
 
 async function aiAuth(env, uid, device) {
   if (!UID_RE.test(uid || '') || !DEVICE_RE.test(device || '')) return { error: 'Entre na sua conta para usar o Lumen.', status: 401 };
