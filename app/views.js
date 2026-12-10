@@ -26,7 +26,7 @@ const timeAgo = ts => {
   if (h < 24) return `${h} h`;
   return new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
 };
-const cover = (d, extra = '') => `background:linear-gradient(155deg, ${d.colors[0]} 0%, ${d.colors[0]} 45%, ${d.colors[1]} 130%);${extra}`;
+function cover(d, extra = '') { return window.devoCoverCss ? window.devoCoverCss(d, extra) : `background:linear-gradient(155deg, ${d.colors[0]} 0%, ${d.colors[0]} 45%, ${d.colors[1]} 130%);${extra}`; }
 
 // ---------- Devocionais ----------
 function allDevos() {

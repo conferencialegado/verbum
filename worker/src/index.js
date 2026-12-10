@@ -400,6 +400,16 @@ export class User extends DurableObject {
     }
     if (action === 'profile') return json({ ok: true, profile });
     if (action === 'i-wipe') { await st.deleteAll(); return json({ ok: true }); }
+    if (action === 'i-friends') {
+      const fr = (await st.get('friends')) || {};
+      return json({ friends: Object.fromEntries(Object.entries(fr).map(([k, v]) => [k, { name: v.name, color: v.color, photo: v.photo || '' }])), discover: (await st.get('discover')) !== false, profile });
+    }
+    if (action === 'i-findcount') {
+      const hits = ((await st.get('findHits')) || []).filter(t => t > Date.now() - 3600e3);
+      hits.push(Date.now());
+      await st.put('findHits', hits);
+      return json({ n: hits.length });
+    }
 
     // ---- chamadas do dono da conta
     if (action === 'register') {
@@ -434,6 +444,12 @@ export class User extends DurableObject {
       for (let i = n; i < old.n; i++) await st.delete(`vault:${i}`);
       return json({ ok: true, at: put.vaultMeta.at });
     }
+    if (action === 'phone') {
+      const discover = payload.discover !== false;
+      await st.put('discover', discover);
+      return json({ ok: true, old: (await st.get('phone')) || '', discover });
+    }
+    if (action === 'phone-set') { await st.put('phone', payload.phone || ''); return json({ ok: true }); }
     if (action === 'inbox-read') {
       const inbox = ((await st.get('inbox')) || []).map(n => ({ ...n, read: true }));
       await st.put('inbox', inbox);
@@ -508,6 +524,9 @@ export class Auth extends DurableObject {
     const st = this.ctx.storage;
     const acc = await st.get('acc');
     if (action === 'lookup') return json({ uid: acc ? acc.uid : null });
+    if (action === 'tel-get') return json({ uid: ((await st.get('tel')) || {}).uid || null });
+    if (action === 'tel-set') { await st.put('tel', { uid: payload.uid }); return json({ ok: true }); }
+    if (action === 'tel-del') { const t = await st.get('tel'); if (t && t.uid === payload.uid) await st.delete('tel'); return json({ ok: true }); }
     if (action === 'rate') {
       // Limite simples por IP (criação de contas e recuperação)
       const hits = ((await st.get('hits')) || []).filter(t => t > Date.now() - 3600e3);
@@ -620,6 +639,16 @@ async function authRoute(req, env, url) {
   return json({ error: 'não encontrado' }, 404);
 }
 
+// Celular do Brasil: só números, com DDD (últimos 11 dígitos; fixos com 10)
+function telKey(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length > 11 && d.startsWith('55')) d = d.slice(2);
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  if (d.length < 10 || d.length > 11) return '';
+  return d;
+}
+
 async function pushTo(env, device, title, body, url = './index.html#avisos') {
   if (!device) return;
   try { await env.DEVICE.get(env.DEVICE.idFromName(device)).fetch('https://do/', { method: 'POST', body: JSON.stringify({ action: 'notify', payload: { title, body, url } }) }); } catch { /* ignora */ }
@@ -723,7 +752,7 @@ async function userRoute(req, env, url) {
   const mine = await callDO(me, 'i-whois', {});
   const isOwner = mine.owner === payload.device;
 
-  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline'].includes(action)) {
+  if (['befriend', 'timeline', 'like', 'friends-add-to-group', 'request', 'accept', 'decline', 'suggest', 'find', 'phone'].includes(action)) {
     if (!isOwner) return json({ error: 'sem permissão' }, 403);
   }
   if (action === 'befriend') {
@@ -737,13 +766,68 @@ async function userRoute(req, env, url) {
     await pushTo(env, fr.owner, 'Novo amigo no Verbum', `${mine.profile.name} agora é seu amigo`);
     return json({ ok: true, code, friend: { uid: fid, ...fr.profile } });
   }
+  if (action === 'phone') {
+    const tel = telKey(payload.phone);
+    if (payload.phone && !tel) return json({ error: 'Digite o celular com DDD, ex.: (51) 99999-8888.' }, 400);
+    const out = await callDO(me, 'phone', { device: payload.device, discover: payload.discover });
+    if (out.old && out.old !== tel) await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${out.old}`)), 'tel-del', { uid });
+    if (tel) {
+      const cur = await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${tel}`)), 'tel-get', {});
+      if (cur.uid && cur.uid !== uid) return json({ error: 'Este celular já está em outra conta do Verbum.' }, 409);
+      await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${tel}`)), 'tel-set', { uid });
+    }
+    await callDO(me, 'phone-set', { device: payload.device, phone: tel });
+    return json({ ok: true, phone: tel, discover: out.discover });
+  }
+  if (action === 'suggest') {
+    // Amigos de amigos, com quantos amigos em comum
+    const meData = await callDO(me, 'me', { device: payload.device });
+    const mine = meData.friends || {};
+    const reqs = meData.requests || {};
+    const score = {};
+    const ids = Object.keys(mine).slice(0, 30);
+    const lists = await Promise.all(ids.map(id => callDO(userStub(env, id), 'i-friends', {}).catch(() => ({ friends: {} }))));
+    lists.forEach((l, i) => Object.entries(l.friends || {}).forEach(([fid, f]) => {
+      if (fid === uid || mine[fid] || reqs[fid]) return;
+      score[fid] = score[fid] || { uid: fid, name: f.name, color: f.color, photo: f.photo, mutual: [] };
+      score[fid].mutual.push(mine[ids[i]].name);
+    }));
+    const top = Object.values(score).sort((a, b) => b.mutual.length - a.mutual.length).slice(0, 25);
+    const checked = await Promise.all(top.map(async x => { const d = await callDO(userStub(env, x.uid), 'i-friends', {}); return d.discover && d.profile ? { ...x, ...d.profile, uid: x.uid, mutualCount: x.mutual.length, mutual: x.mutual.slice(0, 2) } : null; }));
+    return json({ ok: true, people: checked.filter(Boolean).slice(0, 20) });
+  }
+  if (action === 'find') {
+    // Procura quem já usa o Verbum entre os e-mails e celulares dos contatos
+    const c = await callDO(me, 'i-findcount', {});
+    if (c.n > 8) return json({ error: 'Muitas buscas seguidas. Tente de novo daqui a pouco.' }, 429);
+    const meData = await callDO(me, 'me', { device: payload.device });
+    const emails = [...new Set((payload.emails || []).map(e => String(e).trim().toLowerCase()).filter(e => LOGIN_RE.test(e)))].slice(0, 300);
+    const tels = [...new Set((payload.phones || []).map(telKey).filter(Boolean))].slice(0, 300);
+    const found = new Set();
+    await Promise.all([
+      ...emails.map(async e => { const r = await callDO(env.AUTH.get(env.AUTH.idFromName(e)), 'lookup', {}); if (r.uid) found.add(r.uid); }),
+      ...tels.map(async t => { const r = await callDO(env.AUTH.get(env.AUTH.idFromName(`tel:${t}`)), 'tel-get', {}); if (r.uid) found.add(r.uid); }),
+    ]);
+    found.delete(uid);
+    const people = (await Promise.all([...found].slice(0, 60).map(async id => {
+      const d = await callDO(userStub(env, id), 'i-friends', {});
+      if (!d.profile || !d.discover) return null;
+      return { uid: id, ...d.profile, friend: !!(meData.friends || {})[id] };
+    }))).filter(Boolean);
+    return json({ ok: true, people, searched: emails.length + tels.length });
+  }
   if (action === 'request') {
     const login = String(payload.login || '').trim().toLowerCase();
-    if (!LOGIN_RE.test(login)) return json({ error: 'Digite o e-mail da pessoa.' }, 400);
-    const look = await callDO(env.AUTH.get(env.AUTH.idFromName(login)), 'lookup', {});
+    let look;
+    if (UID_RE.test(String(payload.to || ''))) look = { uid: String(payload.to) };
+    else {
+      if (!LOGIN_RE.test(login)) return json({ error: 'Digite o e-mail da pessoa.' }, 400);
+      look = await callDO(env.AUTH.get(env.AUTH.idFromName(login)), 'lookup', {});
+    }
     if (!look.uid) return json({ error: 'Ninguém usa o Verbum com este e-mail ainda.' }, 404);
     if (look.uid === uid) return json({ error: 'Este é o seu e-mail.' }, 400);
     const fr = await callDO(userStub(env, look.uid), 'i-whois', {});
+    if (!fr.owner) return json({ error: 'Esta pessoa não usa mais o Verbum.' }, 404);
     const out = await callDO(userStub(env, look.uid), 'i-request', { from: { uid, ...mine.profile } });
     if (!out.already) {
       await callDO(userStub(env, look.uid), 'i-inbox', { type: 'request', text: `${mine.profile.name} quer ser seu amigo`, from: { uid, ...mine.profile } });

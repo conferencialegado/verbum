@@ -46,6 +46,7 @@ function lumenContext() {
     `PEDIDOS E AVISOS:\n${[...reqs, ...inbox].join('\n') || '- nenhum'}`,
     `BÍBLIA: última leitura ${BOOKS[lr.b][0]} ${lr.c}; versículo do dia ${vod.ref}${vod.text ? `: "${vod.text}"` : ''}`,
     `ANOTAÇÕES NA BÍBLIA:\n${vn.join('\n') || '- nenhuma'}`,
+    `CADERNO DA BÍBLIA (por capítulo):\n${Object.entries(data.cnotes || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 6).map(([k, r]) => { const [b, c] = k.split('|'); const d = document.createElement('div'); d.innerHTML = r.html || ''; return `- ${BOOKS[b][0]} ${c}: ${d.textContent.replace(/\s+/g, ' ').slice(0, 300)}`; }).join('\n') || '- vazio'}`,
     LUMEN_GUIDE,
   ].join('\n\n');
 }

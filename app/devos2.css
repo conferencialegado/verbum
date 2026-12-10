@@ -1,0 +1,33 @@
+/* Capas e imagens dos devocionais */
+.pv-read-art { margin: 6px -4px 22px; aspect-ratio: 16 / 9; border-radius: 22px; background-size: cover; background-position: center; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35); animation: cvIn 0.6s ease; }
+@keyframes cvIn { from { opacity: 0; transform: scale(0.98); } }
+.pv-coverbtn { position: absolute; top: 16px; right: 16px; z-index: 2; border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+.pv-banner { position: relative; }
+.cv-pick { display: grid; place-items: center; align-content: center; gap: 4px; width: 100%; aspect-ratio: 16 / 9; margin-top: 8px; border-radius: 18px; border: 1px dashed rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.03) center / cover no-repeat; color: #dbe2ef; cursor: pointer; font: inherit; }
+.cv-pick b { font-size: 2rem; }
+.cv-pick small { color: var(--pv-soft); font-size: 0.78rem; }
+.cv-pick.has { border-style: solid; align-content: end; padding: 12px; }
+.cv-pick.has span { background: rgba(0, 0, 0, 0.55); padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; }
+
+.cv-bg { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 700px) { .cv-bg { align-items: center; } }
+.cv { width: min(560px, 100%); max-height: 94vh; overflow-y: auto; display: grid; gap: 12px; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); background: #0e1526; border: 1px solid var(--pv-line); border-radius: 24px 24px 0 0; color: #fff; }
+@media (min-width: 700px) { .cv { border-radius: 24px; } }
+.cv header { display: flex; justify-content: space-between; align-items: center; }
+.cv header b { font-family: var(--pv-serif); font-weight: 400; font-size: 1.35rem; }
+.cv header button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.08); color: #fff; cursor: pointer; }
+.cv-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #000; cursor: grab; user-select: none; }
+.cv-frame:active { cursor: grabbing; }
+.cv-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 50%, rgba(6, 9, 20, 0.75)); }
+.cv-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.14) 1px, transparent 1px); background-size: 33.33% 33.33%; opacity: 0.5; }
+.cv-zoom { display: flex; align-items: center; gap: 10px; color: var(--pv-soft); }
+.cv-zoom input { flex: 1; accent-color: #f97316; }
+.cv-tip { margin: 0; color: var(--pv-soft); font-size: 0.8rem; text-align: center; line-height: 1.45; }
+.cv-up { text-align: center; cursor: pointer; }
+.cv-label { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pv-soft); font-weight: 700; margin-top: 4px; }
+.cv-arts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cv-arts button { aspect-ratio: 16 / 10; border-radius: 12px; border: 2px solid transparent; background: center / cover no-repeat; cursor: pointer; position: relative; overflow: hidden; padding: 0; }
+.cv-arts button span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 4px; font-size: 0.6rem; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); text-align: left; }
+.cv-arts button.on { border-color: #f97316; }
+.cv-act { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+.cv-act .accent { flex: 1; }

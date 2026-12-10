@@ -1,8 +1,9 @@
-const CACHE = 'verbum-v17';
+const CACHE = 'verbum-v18';
 const ASSETS = [
-  './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css', 'reader.css', 'premium.css', 'notebook.css', 'lumen.css',
-  'config.js', 'content.js', 'bible.js', 'study.js', 'devos.js', 'app.js', 'views.js', 'notebook.js', 'social.js', 'demo.js', 'auth.js', 'cloud.js', 'lumen.js', 'share.js', 'push.js', 'manifest.json',
+  './', 'index.html', 'styles.css', 'features.css', 'notes.css', 'share.css', 'reader.css', 'premium.css', 'notebook.css', 'lumen.css', 'preach.css', 'outlines2.css', 'bible2.css', 'devos2.css', 'sound.css', 'friends.css',
+  'config.js', 'content.js', 'bible.js', 'study.js', 'devos.js', 'app.js', 'views.js', 'notebook.js', 'social.js', 'demo.js', 'auth.js', 'cloud.js', 'friends.js', 'devos2.js', 'sound.js', 'bible2.js', 'outlines2.js', 'preach.js', 'lumen.js', 'share.js', 'push.js', 'manifest.json',
   'icon-180.png', 'icon-192.png', 'icon-512.png',
+  'art/amanhecer.jpg', 'art/cruz.jpg', 'art/estrelas.jpg', 'art/lago.jpg', 'art/trigo.jpg', 'art/oliveira.jpg', 'art/mar.jpg', 'art/caminho.jpg',
 ];
 
 self.addEventListener('install', e => {

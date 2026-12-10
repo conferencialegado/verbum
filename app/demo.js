@@ -17,6 +17,12 @@
     marcos0003: { name: 'Pr. Marcos Vieira', color: '#10b981', bio: 'Líder de jovens · Conferência Legado' },
     botverbum4: { name: 'Verbum Bot', color: '#f97316', bio: 'Bot de demonstração: converse comigo!' },
   };
+  const SUGGEST = [
+    { uid: 'raquel0006', name: 'Pra. Raquel Mendes', color: '#ec4899', bio: 'Pastora de casais', mutualCount: 3, mutual: ['Pr. João Lima', 'Pra. Ana Souza'] },
+    { uid: 'felipe0007', name: 'Pr. Felipe Costa', color: '#14b8a6', bio: 'Missões · Conferência Legado', mutualCount: 2, mutual: ['Pr. Marcos Vieira'] },
+    { uid: 'tiago00008', name: 'Pr. Tiago Alves', color: '#6366f1', bio: 'Louvor e adoração', mutualCount: 1, mutual: ['Pr. João Lima'] },
+    { uid: 'lucas00009', name: 'Lucas Ferreira', color: '#eab308', bio: 'Líder de célula', mutualCount: 1, mutual: ['Pra. Ana Souza'] },
+  ];
   const DANIEL = { uid: 'daniel0005', name: 'Pr. Daniel Rocha', color: '#ef4444', bio: 'Pastor auxiliar' };
   const msg = (id, who, text, at, kind = 'chat') => ({ id, at, kind, text, device: who, name: who === 'me' ? '' : (FR[who] || {}).name, color: who === 'me' ? '' : (FR[who] || {}).color });
 
@@ -142,6 +148,26 @@
       if (action === 'profile') return { ok: true, profile: person(p.uid) };
       if (action === 'photo') return { ok: true, profile: { ...myProfile(), photo: p.img || '' } };
       if (action === 'addchat') { D.chats[p.code] = { kind: 'group' }; persist(); return { ok: true }; }
+      if (action === 'suggest') return { ok: true, people: SUGGEST.filter(x => !D.friends[x.uid]) };
+      if (action === 'find') {
+        const n = (p.emails || []).length + (p.phones || []).length;
+        return { ok: true, searched: n, people: n ? SUGGEST.slice(0, Math.min(2, n)).map(x => ({ ...x, mutualCount: 0, friend: !!D.friends[x.uid] })) : [] };
+      }
+      if (action === 'phone') return { ok: true, discover: p.discover !== false };
+      if (action === 'request' && p.to) {
+        const sg = SUGGEST.find(x => x.uid === p.to) || { name: 'Amigo' };
+        setTimeout(() => {
+          FR[p.to] = { name: sg.name, color: sg.color, bio: sg.bio || '' };
+          D.friends[p.to] = { ...FR[p.to], since: Date.now() };
+          const code = `dm${p.to}`.slice(0, 10);
+          D.chats[code] = { kind: 'dm', uid: p.to };
+          D.groups[code] = { info: { name: 'Conversa', kind: 'dm' }, members: ['me', p.to], msgs: [msg('x1', p.to, 'Oi, pastor! Aceitei seu pedido. Que bom te achar aqui no Verbum 🙌', Date.now())] };
+          D.inbox.push({ id: `n${Date.now()}`, at: Date.now(), read: false, type: 'friend', text: `${sg.name} aceitou seu pedido de amizade`, from: FR[p.to], code });
+          persist(); U.sync().then(() => { updateBadge(); softRender(); });
+          if (window.VerbumShare) VerbumShare.toast(`🙌 ${sg.name} aceitou seu pedido`);
+        }, 4000);
+        return { ok: true, name: sg.name };
+      }
       if (action === 'request') {
         const name = p.login.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
         setTimeout(() => {

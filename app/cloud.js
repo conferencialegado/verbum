@@ -1,7 +1,7 @@
 /* Verbum · cópia na nuvem dos dados pessoais da conta.
    Agenda, esboços, anotações na Bíblia, devocionais e conversa com o Lumen
    ficam guardados na conta e voltam ao entrar em outro aparelho. */
-const CLOUD_KEYS = ['events', 'messages', 'folders', 'vnotes', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen'];
+const CLOUD_KEYS = ['events', 'messages', 'folders', 'vnotes', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'cnotes', 'devoCovers'];
 const CLOUD = { timer: null, busy: false, again: false, err: '' };
 
 const cloudOn = () => G.base() && G.base() !== 'demo:' && data.account && data.account.login && data.account.uid;
@@ -57,13 +57,17 @@ function cloudMerge(remote) {
   const vn = { ...(remote.vnotes || {}), ...(data.vnotes || {}) };
   Object.keys(vn).forEach(k => { if (gone[`v:${k}`] && !(data.vnotes || {})[k]) delete vn[k]; });
   data.vnotes = vn;
+  // Caderno da Bíblia: por capítulo, vale o mais recente
+  const cn = { ...(remote.cnotes || {}) };
+  Object.entries(data.cnotes || {}).forEach(([k, r]) => { if (!cn[k] || (r && r.at || 0) >= (cn[k].at || 0)) cn[k] = r; });
+  data.cnotes = cn;
   // Demais dados: vale a versão mais nova
   const remoteNewer = !c.dirty;
-  ['folders', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen'].forEach(k => {
+  ['folders', 'myDevos', 'devo', 'devoCurrent', 'plans', 'read', 'lastRead', 'notified', 'lumen', 'devoCovers'].forEach(k => {
     if (remote[k] === undefined) return;
     if (data[k] === undefined || remoteNewer) data[k] = remote[k];
     else if (k === 'folders') data[k] = [...new Set([...(remote[k] || []), ...(data[k] || [])])];
-    else if (k === 'notified' || k === 'read' || k === 'devo') data[k] = { ...(remote[k] || {}), ...(data[k] || {}) };
+    else if (k === 'notified' || k === 'read' || k === 'devo' || k === 'devoCovers') data[k] = { ...(remote[k] || {}), ...(data[k] || {}) };
   });
   return gone;
 }
@@ -119,7 +123,7 @@ async function cloudSync(opts = {}) {
 async function cloudLogout() {
   if (cloudOn()) { clearTimeout(CLOUD.timer); await cloudSync().catch(() => {}); }
   CLOUD.applying = true;
-  data.events = []; data.messages = []; data.vnotes = {}; data.lumen = []; data.notified = {};
+  data.events = []; data.messages = []; data.vnotes = {}; data.cnotes = {}; data.lumen = []; data.notified = {};
   data.myDevos = []; data.devo = {}; data.devoCurrent = null; data.read = {}; data.plans = data.plans && Array.isArray(data.plans) ? [] : data.plans;
   data.notices = []; data._cloud = null;
   CLOUD.applying = false;
